@@ -509,7 +509,7 @@ function SchoolDashboardPage() {
 
   const standardQuickLinks = [
     { to: '/students', label: 'Manage students', icon: GraduationCap },
-    { to: '/teachers', label: 'Manage teachers', icon: Users },
+    { to: '/staff?teachers=1', label: 'Manage teachers', icon: Users },
     { to: '/classes', label: 'Set up classes', icon: UsersRound },
     { to: '/subjects', label: 'Manage subjects', icon: BookMarked },
     ...(activeMembership?.role === 'school_admin' ? [{ to: '/settings', label: 'School settings', icon: BookMarked }] : []),

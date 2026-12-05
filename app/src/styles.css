@@ -2257,6 +2257,44 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
 .admissions-pipeline-card > span { color: var(--cc-color-6b62bd); font-size: 0.875rem; font-weight: 700; }
 .admissions-pipeline-card > small, .admissions-pipeline-empty { color: var(--cc-color-898ea0); font-size: 0.875rem; line-height: 1.4; }
 .admissions-pipeline-empty { padding: 8px 2px; text-align: center; }
+
+/* Staff directory view toggle */
+.staff-directory-view-toggle {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 16px;
+  border: 1px solid var(--cc-color-ececf3);
+  border-radius: 9px;
+  background: var(--cc-color-fafbfe);
+}
+.view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--cc-color-transparent);
+  color: var(--cc-color-737992);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.view-toggle svg {
+  flex: none;
+}
+.view-toggle:hover {
+  background: var(--cc-color-f8f7ff);
+  color: var(--cc-color-4f4b82);
+}
+.view-toggle.active {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+.view-toggle.active:hover {
+  background: var(--color-primary-hover);
+}
 .admissions-list-item { display: grid; gap: 6px; width: 100%; padding: 11px 10px; border: 1px solid var(--cc-color-transparent); border-radius: 9px; background: var(--cc-color-white); color: var(--cc-color-444a61); text-align: left; }
 .admissions-list-item:hover { background: var(--cc-color-fafaff); }
 .admissions-list-item.selected { border-color: var(--cc-color-e3e0f8); background: var(--cc-color-f8f7ff); }

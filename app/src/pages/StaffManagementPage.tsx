@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BriefcaseBusiness, Building2, CalendarCheck, CalendarDays, Clock3, Download, FileBadge2, FilePlus2, FileText, GraduationCap, MailPlus, Plus, Save, Search, ShieldCheck, Trash2, UserRound, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { BriefcaseBusiness, Building2, CalendarCheck, CalendarDays, Clock3, Download, FileBadge2, FilePlus2, FileText, GraduationCap, MailPlus, Plus, Save, Search, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
@@ -157,6 +158,8 @@ export function StaffManagementPage() {
   const [success, setSuccess] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [staffSection, setStaffSection] = useState<'directory' | 'credentials' | 'attendance' | 'leave' | 'offboarding' | 'payroll' | 'duties'>('directory');
+const [urlSearchParams, setUrlSearchParams] = useSearchParams();
+const showTeachersOnly = urlSearchParams.get('teachers') === '1';
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -230,8 +233,12 @@ export function StaffManagementPage() {
     }
     return issues;
   }
-  const directoryScope = staff.filter((person) =>
-    canManageDirectory || (person.department_id !== null && hodDepartmentIds.has(person.department_id)));
+  const directoryScope = staff.filter((person) => {
+    const inScope = canManageDirectory || (person.department_id !== null && hodDepartmentIds.has(person.department_id));
+    if (!inScope) return false;
+    if (showTeachersOnly) return Boolean(teacherByStaffId.get(person.id));
+    return true;
+  });
   const readinessAttentionCount = directoryScope.filter((person) => readinessIssues(person).length > 0).length;
   const visibleStaff = staff.filter((person) => {
     const department = departments.find((item) => item.id === person.department_id)?.name ?? '';
@@ -696,7 +703,49 @@ export function StaffManagementPage() {
 
       <div className="staff-management-layout">
         <section className="content-card staff-directory-card">
-          <div className="section-heading"><div><span className="eyebrow">School directory</span><h2>Staff directory</h2></div><span className="table-count">{visibleStaff.length} staff</span></div>
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">{showTeachersOnly ? 'Teaching staff' : 'School directory'}</span>
+              <h2>{showTeachersOnly ? 'Teachers' : 'Staff directory'}</h2>
+            </div>
+            <div className="staff-directory-view-toggle">
+              <button
+                type="button"
+                className={`view-toggle${showTeachersOnly ? ' active' : ''}`}
+                onClick={() => {
+                  setUrlSearchParams((current) => {
+                    const next = new URLSearchParams(current);
+                    if (showTeachersOnly) next.delete('teachers');
+                    else next.set('teachers', '1');
+                    return next;
+                  }, { replace: true });
+                }}
+                aria-label={showTeachersOnly ? 'Show all staff' : 'Show teachers only'}
+                title={showTeachersOnly ? 'Show all staff' : 'Show teachers only'}
+              >
+                <Users size={15} />
+                <span>{showTeachersOnly ? 'All staff' : 'Teachers only'}</span>
+              </button>
+              <button
+                type="button"
+                className={`view-toggle${!showTeachersOnly ? ' active' : ''}`}
+                onClick={() => {
+                  setUrlSearchParams((current) => {
+                    const next = new URLSearchParams(current);
+                    if (!showTeachersOnly) next.set('teachers', '1');
+                    else next.delete('teachers');
+                    return next;
+                  }, { replace: true });
+                }}
+                aria-label={!showTeachersOnly ? 'Show teachers only' : 'Show all staff'}
+                title={!showTeachersOnly ? 'Show teachers only' : 'Show all staff'}
+              >
+                <GraduationCap size={15} />
+                <span>{!showTeachersOnly ? 'Teachers only' : 'All staff'}</span>
+              </button>
+            </div>
+            <span className="table-count">{visibleStaff.length} {showTeachersOnly ? 'teachers' : 'staff'}</span>
+          </div>
           <div className="staff-readiness-summary">
             <div><strong>{directoryScope.length}</strong><span>Staff in scope</span></div>
             <div><strong>{directoryScope.length - readinessAttentionCount}</strong><span>Ready</span></div>

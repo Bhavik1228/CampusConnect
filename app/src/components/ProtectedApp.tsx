@@ -241,7 +241,7 @@ export function ProtectedApp() {
           <Route path="/parent-access" element={<ParentAccessPage />} />
           <Route path="/admissions" element={<AdmissionsPage />} />
           <Route path="/admissions/scheduling" element={<AdmissionInterviewSchedulingPage />} />
-          <Route path="/teachers" element={<DirectoryPage kind="teachers" />} />
+          <Route path="/teachers" element={<Navigate to="/staff?teachers=1" replace />} />
           <Route path="/staff" element={<StaffManagementPage />} />
           <Route path="/website-management" element={<WebsiteManagementPage />} />
           <Route path="/admin-workflows" element={<AdministrativeWorkflowsPage />} />
