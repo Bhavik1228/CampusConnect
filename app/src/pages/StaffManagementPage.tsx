@@ -238,7 +238,7 @@ const [membersLoading, setMembersLoading] = useState(false);
       setClassAssignments((classAssignmentsResult.data ?? []) as Assignment[]);
       setSubjectAssignments((subjectAssignmentsResult.data ?? []) as Assignment[]);
       setResponsibilities((responsibilityResult.data ?? []) as TeacherResponsibility[]);
-      setMembers((membersResult.data ?? []) as { profile_id: string; role: string; created_at: string; profile: { full_name: string; email: string | null } | null }[]);
+      setMembers((membersResult.data ?? []) as unknown as { profile_id: string; role: string; created_at: string; profile: { full_name: string; email: string | null } | null }[]);
     } catch (loadError) {
       setError(errorMessage(loadError, 'Could not load the staff directory.'));
     } finally {
@@ -824,7 +824,7 @@ const [membersLoading, setMembersLoading] = useState(false);
           <div className="section-heading"><div><span className="eyebrow">School workspace</span><h2>Members</h2></div><Users size={19} className="muted-icon" /></div>
           {membersLoading ? <LoadingState label="Loading school members…" /> : members.length === 0
             ? <p className="accounting-help">No school members have been added yet.</p>
-            : <div className="accounting-table-wrap"><table className="accounting-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>{members.map((member) => <tr key={member.profile_id}><td>{member.profile?.full_name || 'Name not set'}</td><td>{member.profile?.email || '—'}</td><td><span className="accounting-status">{roleLabels[member.role] ?? member.role}</span></td><td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(member.created_at))}</td></tr>)}</tbody></table></div>}
+            : <div className="accounting-table-wrap"><table className="accounting-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>{members.map((member) => <tr key={member.profile_id}><td>{member.profile?.full_name || 'Name not set'}</td><td>{member.profile?.email || '—'}</td><td><span className="accounting-status">{roleLabels[member.role as AppRole] ?? member.role}</span></td><td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(member.created_at))}</td></tr>)}</tbody></table></div>}
         </section>}
 
         {showCreateForm && (canManageDirectory || (editingId && canEditSelectedStaff)) ? <section className="content-card staff-profile-card">
