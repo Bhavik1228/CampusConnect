@@ -2295,6 +2295,54 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
 .view-toggle.active:hover {
   background: var(--color-primary-hover);
 }
+
+/* Staff members table (merged from Accounting & specialist staff) */
+.accounting-table-wrap {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+.accounting-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  color: var(--cc-color-555b70);
+}
+.accounting-table th,
+.accounting-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--cc-color-eff0f4);
+}
+.accounting-table th {
+  color: var(--cc-color-858ba0);
+  font-size: 0.7875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  background: var(--cc-color-fafbfe);
+}
+.accounting-table tr:hover {
+  background: var(--cc-color-fcfbff);
+}
+.accounting-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: 0.7875rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  background: var(--cc-color-f0effb);
+  color: var(--cc-color-5d50cb);
+}
+.accounting-role-detail {
+  margin: 6px 0 0;
+  color: var(--cc-color-858ba0);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
 .admissions-list-item { display: grid; gap: 6px; width: 100%; padding: 11px 10px; border: 1px solid var(--cc-color-transparent); border-radius: 9px; background: var(--cc-color-white); color: var(--cc-color-444a61); text-align: left; }
 .admissions-list-item:hover { background: var(--cc-color-fafaff); }
 .admissions-list-item.selected { border-color: var(--cc-color-e3e0f8); background: var(--cc-color-f8f7ff); }

@@ -51,7 +51,7 @@ const navigation: NavigationGroup[] = [
   ] },
   { id: 'finance', title: 'Finance', icon: CircleDollarSign, items: [
     { to: '/finance', label: 'Student fees', icon: CircleDollarSign, roles: ['school_admin', 'finance_manager', 'accountant', 'bursar', 'cashier', 'auditor'], module: 'module_finance' },
-    { to: '/accounting-staff', label: 'Accounting & specialist staff', icon: UserRoundPlus, roles: ['school_admin'], module: 'module_finance' },
+    { to: '/staff', label: 'Accounting & specialist staff', icon: UserRoundPlus, roles: ['school_admin'], module: 'module_finance' },
   ] },
   { id: 'learning-library', title: 'Learning & Library', icon: Library, items: [
     { to: '/learning', label: 'Learning', icon: BookOpenText, module: 'module_learning' },

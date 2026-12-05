@@ -19,7 +19,6 @@ import { TimetableDashboardPage } from '../pages/TimetableDashboardPage';
 import { AcademicCalendarPage } from '../pages/AcademicCalendarPage';
 import { TestMakerPage } from '../pages/TestMakerPage';
 import { FinancePage } from '../pages/FinancePage';
-import { AccountingStaffPage } from '../pages/AccountingStaffPage';
 import { GradesResultsPage } from '../pages/GradesResultsPage';
 import { PublicSchoolWebsitePage } from '../pages/PublicSchoolWebsitePage';
 import { StaffManagementPage } from '../pages/StaffManagementPage';
@@ -279,7 +278,7 @@ export function ProtectedApp() {
           <Route path="/calendar" element={<AcademicPages kind="calendar" />} />
           <Route path="/settings" element={<SchoolSettingsPage />} />
           <Route path="/finance" element={<FinancePage />} />
-          <Route path="/accounting-staff" element={<AccountingStaffPage />} />
+          <Route path="/accounting-staff" element={<Navigate to="/staff" replace />} />
           <Route path="/messaging" element={<MessagingPage />} />
           <Route path="/family-communications" element={<FamilyCommunicationsPage />} />
           <Route path="/school-data" element={<SchoolDataDashboardPage />} />

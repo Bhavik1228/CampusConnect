@@ -1,6 +1,45 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BriefcaseBusiness, Building2, CalendarCheck, CalendarDays, Clock3, Download, FileBadge2, FilePlus2, FileText, GraduationCap, MailPlus, Plus, Save, Search, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react';
+
+const specialistRoleDetails: Record<string, string> = {
+  finance_manager: 'Manage fee structures, invoices, discounts, adjustments, and payments.',
+  accountant: 'Manage fee structures, invoices, discounts, adjustments, and payments.',
+  bursar: 'Manage fee structures, invoices, discounts, adjustments, and payments.',
+  cashier: 'View student fee accounts and record payments and receipts.',
+  accounts_payable_officer: 'Reserved for supplier invoices and payment workflows; student fee records are not available to this role.',
+  auditor: 'Read-only access to school audit history and student finance records; cannot change or approve records.',
+  librarian: 'Manage the library catalogue, book requests, checkouts, and returns.',
+};
+
+const roleLabels: Record<AppRole, string> = {
+  system_admin: 'System admin',
+  school_admin: 'School admin',
+  academic_coordinator: 'Academic coordinator',
+  teacher: 'Teacher',
+  student: 'Student',
+  parent: 'Parent',
+  finance_manager: 'Finance manager',
+  accountant: 'Accountant',
+  bursar: 'Bursar',
+  cashier: 'Cashier',
+  accounts_payable_officer: 'Accounts payable officer',
+  auditor: 'Auditor / read-only reviewer',
+  librarian: 'Librarian',
+  website_editor: 'Website editor',
+  website_publisher: 'Website publisher',
+  admissions_officer: 'Admissions officer',
+  hr_staff_administrator: 'HR / staff administrator',
+  transport_manager: 'Transport manager',
+  facilities_manager: 'Facilities manager',
+  it_support_technician: 'IT support technician',
+  safeguarding_officer: 'Safeguarding officer',
+  procurement_officer: 'Procurement officer',
+  compliance_audit_officer: 'Compliance / audit officer',
+  nurse: 'School nurse',
+  doctor: 'School doctor',
+  secretary: 'School secretary',
+};
 import { useAuth } from '../contexts/AuthContext';
 import { ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
@@ -160,14 +199,17 @@ export function StaffManagementPage() {
   const [staffSection, setStaffSection] = useState<'directory' | 'credentials' | 'attendance' | 'leave' | 'offboarding' | 'payroll' | 'duties'>('directory');
 const [urlSearchParams, setUrlSearchParams] = useSearchParams();
 const showTeachersOnly = urlSearchParams.get('teachers') === '1';
+const [members, setMembers] = useState<{ profile_id: string; role: string; created_at: string; profile: { full_name: string; email: string | null } | null }[]>([]);
+const [membersLoading, setMembersLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true);
+    setMembersLoading(true);
     setError('');
     try {
       const client = requireSupabase();
-      const [staffResult, teacherResult, departmentResult, classResult, subjectResult, classAssignmentsResult, subjectAssignmentsResult, responsibilityResult, accountResult] = await Promise.all([
+      const [staffResult, teacherResult, departmentResult, classResult, subjectResult, classAssignmentsResult, subjectAssignmentsResult, responsibilityResult, accountResult, membersResult] = await Promise.all([
         client.from('staff_profiles').select('id,profile_id,department_id,employee_number,first_name,last_name,email,phone,job_title,employment_status,hire_date').eq('school_id', schoolId).order('last_name').order('first_name'),
         client.from('teacher_profiles').select('id,profile_id,staff_profile_id,qualifications,employment_status').eq('school_id', schoolId),
         client.from('school_departments').select('id,name').eq('school_id', schoolId).order('name'),
@@ -181,8 +223,9 @@ const showTeachersOnly = urlSearchParams.get('teachers') === '1';
         isHrStaffAdmin
           ? Promise.resolve({ data: [], error: null })
           : client.from('school_memberships').select('profile_id,role').eq('school_id', schoolId),
+        client.from('school_memberships').select('profile_id,role,created_at,profile:profiles(full_name, email)').eq('school_id', schoolId).order('created_at', { ascending: false }),
       ]);
-      for (const response of [staffResult, teacherResult, departmentResult, classResult, subjectResult, classAssignmentsResult, subjectAssignmentsResult, responsibilityResult, accountResult]) {
+      for (const response of [staffResult, teacherResult, departmentResult, classResult, subjectResult, classAssignmentsResult, subjectAssignmentsResult, responsibilityResult, accountResult, membersResult]) {
         if (response.error) throw response.error;
       }
       const records = (staffResult.data ?? []) as StaffProfile[];
@@ -195,10 +238,12 @@ const showTeachersOnly = urlSearchParams.get('teachers') === '1';
       setClassAssignments((classAssignmentsResult.data ?? []) as Assignment[]);
       setSubjectAssignments((subjectAssignmentsResult.data ?? []) as Assignment[]);
       setResponsibilities((responsibilityResult.data ?? []) as TeacherResponsibility[]);
+      setMembers((membersResult.data ?? []) as { profile_id: string; role: string; created_at: string; profile: { full_name: string; email: string | null } | null }[]);
     } catch (loadError) {
       setError(errorMessage(loadError, 'Could not load the staff directory.'));
     } finally {
       setLoading(false);
+      setMembersLoading(false);
     }
   }, [isHrStaffAdmin, schoolId]);
 
@@ -692,6 +737,7 @@ const showTeachersOnly = urlSearchParams.get('teachers') === '1';
             <label className="field"><span>Full name</span><input name="full_name" required minLength={2} maxLength={120} autoComplete="name" disabled={invitingTeacher} /></label>
             <label className="field"><span>Work email</span><input name="email" type="email" required maxLength={320} autoComplete="email" disabled={invitingTeacher} /></label>
             <label className="field"><span>School role</span><select value={inviteRole} disabled={invitingTeacher} onChange={(event) => setInviteRole(event.target.value as InvitableRole)}>{invitableRoles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
+            {inviteRole !== 'teacher' && specialistRoleDetails[inviteRole] && <p className="accounting-role-detail">{specialistRoleDetails[inviteRole]}</p>}
             <label className="field"><span>Employee number{inviteRole !== 'teacher' ? ' (optional)' : ''}</span><input name="employee_number" required={inviteRole === 'teacher'} maxLength={40} disabled={invitingTeacher} /></label>
           </div>
           <div className="staff-form-actions">
@@ -773,6 +819,13 @@ const showTeachersOnly = urlSearchParams.get('teachers') === '1';
             <div className="staff-department-tags">{departments.map((department) => <span key={department.id}>{department.name}</span>)}</div>
           </div>}
         </section>
+
+        {canManageDirectory && <section className="content-card staff-members-card">
+          <div className="section-heading"><div><span className="eyebrow">School workspace</span><h2>Members</h2></div><Users size={19} className="muted-icon" /></div>
+          {membersLoading ? <LoadingState label="Loading school members…" /> : members.length === 0
+            ? <p className="accounting-help">No school members have been added yet.</p>
+            : <div className="accounting-table-wrap"><table className="accounting-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>{members.map((member) => <tr key={member.profile_id}><td>{member.profile?.full_name || 'Name not set'}</td><td>{member.profile?.email || '—'}</td><td><span className="accounting-status">{roleLabels[member.role] ?? member.role}</span></td><td>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(member.created_at))}</td></tr>)}</tbody></table></div>}
+        </section>}
 
         {showCreateForm && (canManageDirectory || (editingId && canEditSelectedStaff)) ? <section className="content-card staff-profile-card">
           <div className="section-heading"><div><span className="eyebrow">{editingId ? 'Update staff record' : 'New staff record'}</span><h2>{editingId ? 'Edit staff profile' : 'Add staff profile'}</h2></div><button className="icon-button" aria-label="Close staff form" onClick={() => setShowCreateForm(false)}><X size={17} /></button></div>
