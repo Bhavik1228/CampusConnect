@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T09:24:46.0157691Z",
+  "title": "Design System: Campus Connect",
+  "extensions": {
+    "colorMeta": {
+      "campus-teal": {
+        "role": "primary",
+        "displayName": "Campus Teal",
+        "canonical": "#087e83",
+        "tonalRamp": ["oklch(15% 0.0541 199.8)", "oklch(25% 0.0902 199.8)", "oklch(35% 0.0902 199.8)", "oklch(45% 0.0902 199.8)", "oklch(55% 0.0902 199.8)", "oklch(65% 0.0902 199.8)", "oklch(78% 0.0902 199.8)", "oklch(95% 0.0226 199.8)"]
+      },
+      "deep-teal": {
+        "role": "primary",
+        "displayName": "Deep Teal",
+        "canonical": "#06676b",
+        "tonalRamp": ["oklch(15% 0.0468 199.6)", "oklch(25% 0.0780 199.6)", "oklch(35% 0.0780 199.6)", "oklch(45% 0.0780 199.6)", "oklch(55% 0.0780 199.6)", "oklch(65% 0.0780 199.6)", "oklch(78% 0.0780 199.6)", "oklch(95% 0.0195 199.6)"]
+      },
+      "campus-navy": {
+        "role": "secondary",
+        "displayName": "Campus Navy",
+        "canonical": "#142b49",
+        "tonalRamp": ["oklch(15% 0.0375 255.8)", "oklch(25% 0.0625 255.8)", "oklch(35% 0.0625 255.8)", "oklch(45% 0.0625 255.8)", "oklch(55% 0.0625 255.8)", "oklch(65% 0.0625 255.8)", "oklch(78% 0.0625 255.8)", "oklch(95% 0.0156 255.8)"]
+      },
+      "cool-paper": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "#f4f7fa",
+        "tonalRamp": ["oklch(15% 0.0031 247.9)", "oklch(25% 0.0051 247.9)", "oklch(35% 0.0051 247.9)", "oklch(45% 0.0051 247.9)", "oklch(55% 0.0051 247.9)", "oklch(65% 0.0051 247.9)", "oklch(78% 0.0051 247.9)", "oklch(95% 0.0013 247.9)"]
+      },
+      "white-surface": {
+        "role": "neutral",
+        "displayName": "White Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": ["oklch(15% 0.0000 89.9)", "oklch(25% 0.0000 89.9)", "oklch(35% 0.0000 89.9)", "oklch(45% 0.0000 89.9)", "oklch(55% 0.0000 89.9)", "oklch(65% 0.0000 89.9)", "oklch(78% 0.0000 89.9)", "oklch(95% 0.0000 89.9)"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1f2937",
+        "tonalRamp": ["oklch(15% 0.0178 256.8)", "oklch(25% 0.0296 256.8)", "oklch(35% 0.0296 256.8)", "oklch(45% 0.0296 256.8)", "oklch(55% 0.0296 256.8)", "oklch(65% 0.0296 256.8)", "oklch(78% 0.0296 256.8)", "oklch(95% 0.0074 256.8)"]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#526477",
+        "tonalRamp": ["oklch(15% 0.0225 250.0)", "oklch(25% 0.0376 250.0)", "oklch(35% 0.0376 250.0)", "oklch(45% 0.0376 250.0)", "oklch(55% 0.0376 250.0)", "oklch(65% 0.0376 250.0)", "oklch(78% 0.0376 250.0)", "oklch(95% 0.0094 250.0)"]
+      },
+      "cool-border": {
+        "role": "neutral",
+        "displayName": "Cool Border",
+        "canonical": "#d9e2ea",
+        "tonalRamp": ["oklch(15% 0.0088 244.7)", "oklch(25% 0.0146 244.7)", "oklch(35% 0.0146 244.7)", "oklch(45% 0.0146 244.7)", "oklch(55% 0.0146 244.7)", "oklch(65% 0.0146 244.7)", "oklch(78% 0.0146 244.7)", "oklch(95% 0.0037 244.7)"]
+      },
+      "success-green": {
+        "role": "success",
+        "displayName": "Success Green",
+        "canonical": "#16804a",
+        "tonalRamp": ["oklch(15% 0.0746 154.7)", "oklch(25% 0.1243 154.7)", "oklch(35% 0.1243 154.7)", "oklch(45% 0.1243 154.7)", "oklch(55% 0.1243 154.7)", "oklch(65% 0.1243 154.7)", "oklch(78% 0.1243 154.7)", "oklch(95% 0.0311 154.7)"]
+      },
+      "success-wash": {
+        "role": "success",
+        "displayName": "Success Wash",
+        "canonical": "#e8f4ec",
+        "tonalRamp": ["oklch(15% 0.0099 156.9)", "oklch(25% 0.0165 156.9)", "oklch(35% 0.0165 156.9)", "oklch(45% 0.0165 156.9)", "oklch(55% 0.0165 156.9)", "oklch(65% 0.0165 156.9)", "oklch(78% 0.0165 156.9)", "oklch(95% 0.0041 156.9)"]
+      },
+      "warning-ochre": {
+        "role": "warning",
+        "displayName": "Warning Ochre",
+        "canonical": "#a75c00",
+        "tonalRamp": ["oklch(15% 0.0776 59.9)", "oklch(25% 0.1293 59.9)", "oklch(35% 0.1293 59.9)", "oklch(45% 0.1293 59.9)", "oklch(55% 0.1293 59.9)", "oklch(65% 0.1293 59.9)", "oklch(78% 0.1293 59.9)", "oklch(95% 0.0323 59.9)"]
+      },
+      "warning-wash": {
+        "role": "warning",
+        "displayName": "Warning Wash",
+        "canonical": "#fef3e2",
+        "tonalRamp": ["oklch(15% 0.0152 78.9)", "oklch(25% 0.0254 78.9)", "oklch(35% 0.0254 78.9)", "oklch(45% 0.0254 78.9)", "oklch(55% 0.0254 78.9)", "oklch(65% 0.0254 78.9)", "oklch(78% 0.0254 78.9)", "oklch(95% 0.0063 78.9)"]
+      },
+      "alert-red": {
+        "role": "error",
+        "displayName": "Alert Red",
+        "canonical": "#b42318",
+        "tonalRamp": ["oklch(15% 0.1092 29.5)", "oklch(25% 0.1821 29.5)", "oklch(35% 0.1821 29.5)", "oklch(45% 0.1821 29.5)", "oklch(55% 0.1821 29.5)", "oklch(65% 0.1821 29.5)", "oklch(78% 0.1821 29.5)", "oklch(95% 0.0455 29.5)"]
+      },
+      "teal-wash": {
+        "role": "primary",
+        "displayName": "Teal Wash",
+        "canonical": "#e7f2f3",
+        "tonalRamp": ["oklch(15% 0.0071 203.5)", "oklch(25% 0.0118 203.5)", "oklch(35% 0.0118 203.5)", "oklch(45% 0.0118 203.5)", "oklch(55% 0.0118 203.5)", "oklch(65% 0.0118 203.5)", "oklch(78% 0.0118 203.5)", "oklch(95% 0.0029 203.5)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Signed-in product display headings."
+      },
+      "marketing-display": {
+        "displayName": "Marketing Display",
+        "purpose": "Public landing-page headlines in Host Grotesk."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Operational page titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default reading and form text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Strong form labels and compact emphasis."
+      },
+      "navigation": {
+        "displayName": "Navigation",
+        "purpose": "Compact navigation item text."
+      },
+      "field": {
+        "displayName": "Field",
+        "purpose": "Text entered into compact form controls."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Primary and secondary action text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "soft-panel",
+        "value": "0 12px 36px rgba(20, 43, 73, 0.045)",
+        "purpose": "Subtle separation for cards and floating menus."
+      }
+    ],
+    "motion": [
+      {
+        "name": "short-state-transition",
+        "value": "0.15s ease",
+        "purpose": "Compact button state changes."
+      },
+      {
+        "name": "navigation-state-transition",
+        "value": "0.16s ease",
+        "purpose": "Navigation color and background changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "600px"
+      },
+      {
+        "name": "dashboard-stack",
+        "value": "740px"
+      },
+      {
+        "name": "tablet-layout",
+        "value": "760px"
+      },
+      {
+        "name": "wide-layout",
+        "value": "850px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-priority action with a clear hover and keyboard-focus state.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px; background: var(--color-primary); color: var(--color-surface); font: 700 0.875rem var(--font-body); transition: background 0.15s ease; } .ds-btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); } .ds-btn-primary:focus-visible { outline: 3px solid rgba(31, 41, 55, 0.55); outline-offset: 2px; } .ds-btn-primary:disabled { cursor: not-allowed; opacity: 0.65; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary action that stays visibly distinct without competing with the primary action.",
+      "html": "<button type=\"button\" class=\"ds-btn-quiet\">Cancel</button>",
+      "css": ".ds-btn-quiet { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-muted); font: 700 0.875rem var(--font-body); transition: background 0.15s ease; } .ds-btn-quiet:hover { background: var(--color-page); } .ds-btn-quiet:focus-visible { outline: 3px solid rgba(31, 41, 55, 0.55); outline-offset: 2px; }"
+    },
+    {
+      "name": "Content Card",
+      "kind": "card",
+      "refersTo": "content-card",
+      "description": "A standard information panel on the operational workspace canvas.",
+      "html": "<article class=\"ds-card\"><strong class=\"ds-card-title\">Attendance summary</strong><p class=\"ds-card-copy\">A concise overview for this school.</p></article>",
+      "css": ".ds-card { padding: 20px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); color: var(--color-text); box-shadow: 0 12px 36px rgba(20, 43, 73, 0.045); } .ds-card-title { display: block; font: 700 0.9375rem var(--font-display); } .ds-card-copy { margin: 8px 0 0; color: var(--color-muted); font: 400 0.875rem/1.5 var(--font-body); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "A compact, labeled field with an explicit keyboard-focus outline.",
+      "html": "<label class=\"ds-field\"><span>Email address</span><input type=\"email\" placeholder=\"you@school.edu\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 7px; color: var(--color-muted); font: 700 0.875rem var(--font-body); } .ds-field input { width: 100%; min-height: 40px; padding: 0 11px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); font: 400 0.875rem var(--font-body); } .ds-field input::placeholder { color: var(--color-muted); opacity: 0.7; } .ds-field input:focus-visible { outline: 3px solid rgba(31, 41, 55, 0.55); outline-offset: 2px; }"
+    },
+    {
+      "name": "Active Navigation Item",
+      "kind": "nav",
+      "refersTo": "navigation-active",
+      "description": "Selected location in the signed-in school workspace.",
+      "html": "<a class=\"ds-nav-active\" href=\"#overview\" aria-current=\"page\"><span>Overview</span></a>",
+      "css": ".ds-nav-active { min-height: 37px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 9px; background: var(--color-primary); color: var(--color-surface); font: 600 0.875rem/1.25 var(--font-body); text-decoration: none; transition: background 0.16s ease, color 0.16s ease; } .ds-nav-active:hover { background: var(--color-primary); color: var(--color-surface); } .ds-nav-active:focus-visible { outline: 3px solid rgba(31, 41, 55, 0.55); outline-offset: 2px; }"
+    },
+    {
+      "name": "Positive Status Chip",
+      "kind": "chip",
+      "refersTo": "status-positive",
+      "description": "A compact affirmative status label using semantic green.",
+      "html": "<span class=\"ds-status-positive\">Published</span>",
+      "css": ".ds-status-positive { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 20px; background: #e8f4ec; color: var(--color-success); font: 700 0.875rem var(--font-body); text-transform: capitalize; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Everyday School Workspace",
+    "overview": "Campus Connect pairs a calm, task-focused interface with the practical density of school administration and learning workflows. Both the public landing page and operational workspace use a cool, light canvas, the same teal accent, and clear school-focused language. The landing page uses a scoped Host Grotesk display face and a live workspace visual; the signed-in product retains its established typography and compact controls.\n\nThe visual language is dependable rather than ornamental: color marks actions, selected navigation, and status; borders define most panel edges; and shadows stay soft. Keep the Campus Connect identity intact while allowing school-level branding to sit within the product's shared visual framework.",
+    "keyCharacteristics": [
+      "Calm and legible, with a task-first hierarchy.",
+      "Compact controls and structured information panels.",
+      "Teal interaction cues against cool neutral surfaces.",
+      "A clear public landing page that presents available features without overstating work in development."
+    ],
+    "rules": [
+      {
+        "name": "The Shared Paper Rule",
+        "body": "Keep the public landing page and operational workspace on cool, light surfaces; use navy for hierarchy and focused contrast rather than making the entire public page dark.",
+        "section": "colors"
+      },
+      {
+        "name": "The Accent-for-Wayfinding Rule",
+        "body": "Use teal to clarify the primary action or current selection. Keep semantic success, warning, and error colors tied to their meaning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Border-First Rule",
+        "body": "Use a clear border to define a surface; reserve the soft shadow for quiet separation.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep both the signed-in workspace and public landing page light, information-led, and grounded in the shared teal and cool-neutral palette.",
+      "Do use the existing teal for primary actions and selected navigation, and semantic colors only for status.",
+      "Do preserve clear keyboard focus with a 3px outline and 2px offset.",
+      "Do use the established compact control sizes and gently rounded card, field, and button shapes."
+    ],
+    "donts": [
+      "Don't turn routine operational screens into decorative marketing compositions.",
+      "Don't use shadows as the main way to separate every panel; borders and surface contrast do that work.",
+      "Don't use positive, warning, or error colors as interchangeable accents."
+    ]
+  }
+}

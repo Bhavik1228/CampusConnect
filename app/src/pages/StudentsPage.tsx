@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownToLine, CalendarDays, FileText, GitMerge, Plus, Search, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import type { SchoolClass } from '../types/database';
 import { StudentProfileCorrectionRequestsPanel } from './StudentProfileCorrectionRequestsPanel';
+import { createStudentLoginPdf, type StudentLoginPdfCredential } from '../lib/student-login-pdf';
 
 type StudentStatus = 'active' | 'inactive' | 'graduated' | 'transferred' | 'withdrawn';
 type StudentRow = {
@@ -104,6 +105,7 @@ export function StudentsPage() {
   const [formError, setFormError] = useState('');
   const [success, setSuccess] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [provisionPrompt, setProvisionPrompt] = useState<StudentLoginPdfCredential[] | null>(null);
   const [mergeCandidateId, setMergeCandidateId] = useState('');
   const [mergeReason, setMergeReason] = useState('');
   const [merging, setMerging] = useState(false);
@@ -455,6 +457,24 @@ export function StudentsPage() {
       setSuccess(selectedStudent ? 'Student record updated.' : `Student added with ID ${saved.student_number}.`);
       setSelectedId(saved.student_id);
       setRefreshKey((key) => key + 1);
+      if (!selectedStudent) {
+        try {
+          const provisionResult = await requireSupabase().functions.invoke('student-credential-setup', {
+            body: { schoolId, mode: 'provision', studentIds: [saved.student_id] },
+          });
+          if (!provisionResult.error && provisionResult.data?.created?.length) {
+            const credentials = provisionResult.data.created as StudentLoginPdfCredential[];
+            setProvisionPrompt(credentials);
+            setSuccess(`Student added with ID ${saved.student_number}. A Student Portal account was created securely.`);
+          } else if (provisionResult.data?.error) {
+            setSuccess(`Student added with ID ${saved.student_number}. Portal access is not set up: ${provisionResult.data.error}`);
+          } else if (provisionResult.error) {
+            setSuccess(`Student added with ID ${saved.student_number}. Portal provisioning failed; retry from Set up student portal accounts.`);
+          }
+        } catch {
+          setSuccess(`Student added with ID ${saved.student_number}. Portal provisioning was not completed; retry from Set up student portal accounts.`);
+        }
+      }
     } catch (saveError) {
       setFormError(saveError instanceof Error ? saveError.message : 'Could not save the student record.');
     } finally {
@@ -580,7 +600,10 @@ export function StudentsPage() {
     <div className="page-stack">
       <div className="page-heading">
         <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>Students</h1><p>Student 360 profiles, data quality, class enrolment, learning progress, documents, and student history.</p></div>
-        {canManage && <button className="button button-primary" onClick={() => { setSelectedId(''); openForm(); }}><Plus size={17} /> Add student</button>}
+        {canManage && <div className="action-row">
+          <Link className="button button-quiet" to="/student-credentials"><ShieldCheck size={17} />Set up student portal accounts</Link>
+          <button className="button button-primary" onClick={() => { setSelectedId(''); openForm(); }}><Plus size={17} /> Add student</button>
+        </div>}
       </div>
       {canManage && <section className="content-card student-quality-center" aria-label="Student data quality centre">
         <div className="student-quality-heading"><div><span className="eyebrow">Data quality centre</span><strong>Missing and inconsistent student information</strong></div><span>{students.length} records monitored</span></div>
@@ -723,6 +746,37 @@ export function StudentsPage() {
             </div>}
         </section>
       </div>
+      {provisionPrompt && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProvisionPrompt(null); }}>
+        <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="student-portal-prompt-title">
+          <div className="modal-heading"><div><span className="eyebrow">Sensitive handover</span><h2 id="student-portal-prompt-title">Generate login-information PDF?</h2></div></div>
+          <p>The Student Portal account was created. The PDF contains a temporary password; download and share it privately.</p>
+          <div className="action-row">
+            <button className="button button-primary" type="button" onClick={() => {
+              provisionPrompt.forEach((credential) => {
+                if (new Date(credential.expiresAt).getTime() <= Date.now()) return;
+                const pdf = createStudentLoginPdf(credential, {
+                  name: activeMembership?.school.name ?? 'School',
+                  contactEmail: activeMembership?.school.contact_email,
+                  contactPhone: activeMembership?.school.contact_phone,
+                  address: activeMembership?.school.address,
+                  website: activeMembership?.school.website,
+                }, `${window.location.origin}/login`);
+                pdf.doc.save(pdf.filename);
+                if (schoolId) void requireSupabase().from('student_account_audit').insert({
+                  school_id: schoolId,
+                  student_id: credential.studentId,
+                  actor_id: user?.id,
+                  action: 'pdf_generated',
+                  outcome: 'success',
+                  detail: 'An authorized administrator generated a student login-information PDF.',
+                });
+              });
+              setProvisionPrompt(null);
+            }}>Generate PDF</button>
+            <button className="button button-quiet" type="button" onClick={() => setProvisionPrompt(null)}>Not now</button>
+          </div>
+        </section>
+      </div>}
       {showForm && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
         <section className="modal-card student-form-modal" role="dialog" aria-modal="true" aria-labelledby="student-form-title">
           <div className="modal-heading"><div><span className="eyebrow">Student records</span><h2 id="student-form-title">{selectedStudent ? 'Edit student profile' : 'Add student'}</h2></div><button className="icon-button" onClick={() => setShowForm(false)} aria-label="Close dialog"><X size={19} /></button></div>

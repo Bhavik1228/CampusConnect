@@ -123,6 +123,11 @@ const studentNavigation: NavigationGroup[] = [
   { id: 'my-school', title: 'My school', icon: UsersRound, items: [
     { to: '/my-profile', label: 'My profile', icon: UsersRound },
   ] },
+  { id: 'student-services', title: 'Services', icon: LifeBuoy, items: [
+    { to: '/behaviour/my', label: 'Behaviour & achievements', icon: Award },
+    { to: '/library', label: 'Library', icon: Library, module: 'module_library' },
+    { to: '/messaging', label: 'Messages', icon: MessageCircle, module: 'module_messaging' },
+  ] },
 ];
 
 const pageNames: Record<string, string> = {
@@ -145,6 +150,7 @@ const pageNames: Record<string, string> = {
   '/messaging': 'Messages', '/audit-log': 'Audit log', '/behaviour': 'Behaviour management',
   '/behaviour/my': 'My behaviour',
   '/my-profile': 'My profile',
+  '/student-credentials': 'Student portal accounts',
   '/support': 'Support Bot',
   '/draft-recovery-demo': 'Draft recovery demo',
   '/library': 'Library', '/health': 'Student health', '/health/report': 'Health report', '/visitors': 'Visitor management',
@@ -178,7 +184,8 @@ export function AppShell() {
     student: [
       '/dashboard', '/timetable', '/attendance', '/calendar', '/announcements',
       '/courses-lessons', '/learning-materials', '/assignments', '/grades-results',
-      '/my-profile', '/account-security',
+      '/my-profile', '/behaviour/my', '/library', '/messaging',
+      '/change-temporary-password', '/account-security',
     ],
     auditor: ['/dashboard', '/school-data', '/finance', '/audit-log', '/account-security'],
     librarian: ['/dashboard', '/library', '/behaviour', '/account-security'],

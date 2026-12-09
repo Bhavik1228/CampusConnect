@@ -1,88 +1,194 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ArrowRight, BookOpen, BookOpenCheck, BookOpenText, Building2, CalendarDays,
-  Check, ChevronDown, ClipboardCheck, GraduationCap, LayoutDashboard, Menu,
-  MessageSquareText, ShieldCheck, Users, UsersRound, WalletCards, X,
+  ArrowDown, ArrowRight, BookOpenCheck, Building2, CalendarDays, Check,
+  ClipboardCheck, GraduationCap, LockKeyhole, Menu, Settings2, ShieldCheck,
+  UsersRound, X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePlatformBranding } from '../contexts/PlatformBrandingContext';
+import './LandingPage.css';
 
-const features = [
-  { icon: GraduationCap, tone: 'violet', title: 'Student information', description: 'Keep enrollment, profiles, class placement, and academic records together across the student journey.' },
-  { icon: BookOpenText, tone: 'sky', title: 'Learning & assessment', description: 'Organize assignments, learning resources, quizzes, exams, grading, and student progress.' },
-  { icon: CalendarDays, tone: 'green', title: 'Timetables & calendars', description: 'Coordinate lessons, academic terms, schedules, and school events across your organization.' },
-  { icon: WalletCards, tone: 'teal', title: 'Student fee management', description: 'Manage fee structures, invoices, discounts, payment allocations, receipts, and student account balances.' },
-  { icon: MessageSquareText, tone: 'amber', title: 'School communication', description: 'Keep announcements, notices, and school conversations connected to the people who need them.' },
-  { icon: LayoutDashboard, tone: 'pink', title: 'Dashboards & reporting', description: 'Bring attendance, learner progress, and school information into clear role-based views.' },
-  { icon: ShieldCheck, tone: 'blue', title: 'Role-based access', description: 'Give administrators, teachers, students, and families access suited to their responsibilities.' },
+const navigation = [
+  { href: '#available', label: 'School essentials' },
+  { href: '#roles', label: 'School roles' },
+  { href: '#availability', label: 'Current features' },
+  { href: '#faq', label: 'Questions' },
 ];
 
-const modules = [
-  ['01', 'Admissions & enrolment', 'Student applications, documents, decisions, registration, class placement, and admission history.'],
-  ['02', 'Academic records', 'Classes, subjects, terms, and progress.'],
-  ['03', 'Attendance', 'Daily attendance and absence tracking.'],
-  ['04', 'Assignments', 'Set work, due dates, and submissions.'],
-  ['05', 'Exams & grades', 'Assessment schedules and results.'],
-  ['06', 'Learning materials', 'Share lesson resources and files.'],
-  ['07', 'Announcements', 'Publish updates to the school community.'],
-  ['08', 'Parent & student access', 'Connect families with school information.'],
+const essentials = [
+  {
+    icon: Settings2,
+    title: 'School settings',
+    description: 'Set up core information and maintain your school workspace.',
+  },
+  {
+    icon: GraduationCap,
+    title: 'Student and staff records',
+    description: 'Keep core student and staff directory information together.',
+  },
+  {
+    icon: CalendarDays,
+    title: 'Classes and subjects',
+    description: 'Organize the classes, groups and subjects used at your school.',
+  },
+  {
+    icon: ClipboardCheck,
+    title: 'Attendance',
+    description: 'Record attendance and review submitted school registers.',
+  },
+];
+
+const roles = [
+  {
+    icon: Building2,
+    title: 'School administrators',
+    description: 'Set up the school and oversee its core records.',
+  },
+  {
+    icon: UsersRound,
+    title: 'Teachers',
+    description: 'Use the school tools available for their assigned work.',
+  },
+  {
+    icon: GraduationCap,
+    title: 'Student and family access',
+    description: 'See information permitted for their own account.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Specialist workflows',
+    description: 'Access workflows assigned to their responsibilities.',
+  },
 ];
 
 const questions = [
   {
-    question: 'Is Campus Connect designed for multiple schools?',
-    answer: 'Yes. School-scoped records and memberships are part of the system. An account can create its first school workspace; tools to invite people and manage a full multi-school organization are still being developed.',
+    question: 'Campus Connect pricing',
+    answer: 'Campus Connect is free to use.',
   },
   {
-    question: 'What can schools manage in the system?',
-    answer: 'The system is designed to bring together school records and learning workflows, including people, classes, subjects, attendance, assignments, learning resources, communication, and academic information.',
+    question: 'Current school features',
+    answer: 'The current app includes account and school setup, school settings, core student and staff directories, classes and subjects, a dashboard, and attendance recording.',
   },
   {
-    question: 'Which roles can use Campus Connect?',
-    answer: 'The access model includes school administrators, teachers, students, parents or guardians, and accounting staff. School administrators can invite finance managers, accountants, bursars, and cashiers with role-specific access.',
+    question: 'School record access',
+    answer: 'Access follows school membership and role. Database policies enforce those boundaries, rather than relying only on which menu items are visible.',
   },
   {
-    question: 'Is every feature already available?',
-    answer: 'Campus Connect is under active development. The current app includes account access, school setup, core school directories, a dashboard, school settings, and attendance recording. Additional learning and communication workflows are still being built.',
+    question: 'Learning and communication workflows',
+    answer: 'Not yet. Additional learning and communication workflows are still being built, so the page separates what is available now from what is in development.',
   },
 ];
 
-function DashboardPreview() {
+function WorkspaceWindow({ platformName }: { platformName: string }) {
   return (
-    <div className="landing-preview-frame">
-      <div className="landing-preview-glow" aria-hidden="true" />
-      <div className="landing-preview-window">
-        <div className="landing-preview-dashboard">
-          <div className="preview-heading">
-            <div><h2>School operations</h2></div>
-            <span className="preview-school-chip"><span /> School view</span>
-          </div>
-          <div className="preview-stat-grid">
-            <div className="preview-stat"><span>Students</span><strong>Profiles</strong><small>Enrollment records</small></div>
-            <div className="preview-stat"><span>Teachers</span><strong>Team</strong><small>Staff directory</small></div>
-            <div className="preview-stat"><span>Classes</span><strong>Groups</strong><small>Academic structure</small></div>
-            <div className="preview-stat"><span>Learning</span><strong>Resources</strong><small>Class materials</small></div>
-          </div>
-          <div className="preview-lower">
-            <div className="preview-chart">
-              <div className="preview-card-heading"><span>School information</span><small>Workspace areas</small></div>
-              <div className="preview-area-list">
-                <span><i className="area-dot violet-dot" />People & records</span>
-                <span><i className="area-dot teal-dot" />Classes & subjects</span>
-                <span><i className="area-dot blue-dot" />Learning resources</span>
-              </div>
+    <div className="cc-site__workspace-window app-frame" data-ui="school-workspace" aria-hidden="true">
+      <div className="cc-site__workspace-topbar">
+        <span className="cc-site__window-brand-mark"><BookOpenCheck size={17} /></span>
+        <strong>{platformName}</strong>
+        <span className="cc-site__workspace-context">School workspace</span>
+        <span className="cc-site__window-status"><span /> Active workspace</span>
+      </div>
+      <div className="cc-site__workspace-layout">
+        <aside className="cc-site__workspace-sidebar">
+          <span className="cc-site__sidebar-label">Workspace</span>
+          <span className="cc-site__sidebar-item is-active"><Building2 size={16} /><span>Overview</span></span>
+          <span className="cc-site__sidebar-item"><GraduationCap size={16} /><span>Students</span></span>
+          <span className="cc-site__sidebar-item"><UsersRound size={16} /><span>Staff & teachers</span></span>
+          <span className="cc-site__sidebar-item"><CalendarDays size={16} /><span>Classes & subjects</span></span>
+          <span className="cc-site__sidebar-item"><ClipboardCheck size={16} /><span>Attendance</span></span>
+        </aside>
+        <div className="cc-site__workspace-content">
+          <div className="cc-site__workspace-heading">
+            <div>
+              <span>School workspace</span>
+              <strong className="cc-site__workspace-title">Overview</strong>
             </div>
-            <div className="preview-activity">
-              <div className="preview-card-heading"><span>Workspace</span><small>Modules</small></div>
-              <div className="preview-activity-item"><span className="activity-icon lavender"><GraduationCap size={15} /></span><span>Student records</span></div>
-              <div className="preview-activity-item"><span className="activity-icon teal"><ClipboardCheck size={15} /></span><span>Class attendance</span></div>
-              <div className="preview-activity-item"><span className="activity-icon blue"><BookOpen size={15} /></span><span>Learning materials</span></div>
+            <span className="cc-site__role-chip">School Admin</span>
+          </div>
+          <div className="cc-site__workspace-cards">
+            <div className="cc-site__workspace-card">
+              <span className="cc-site__workspace-card-icon"><GraduationCap size={17} /></span>
+              <span>Students</span>
+              <strong>Student records</strong>
+            </div>
+            <div className="cc-site__workspace-card">
+              <span className="cc-site__workspace-card-icon"><UsersRound size={17} /></span>
+              <span>Staff & teachers</span>
+              <strong>Staff directory</strong>
+            </div>
+            <div className="cc-site__workspace-card">
+              <span className="cc-site__workspace-card-icon"><CalendarDays size={17} /></span>
+              <span>Classes</span>
+              <strong>Academic groups</strong>
+            </div>
+          </div>
+          <div className="cc-site__workspace-lower">
+            <div className="cc-site__workspace-panel">
+              <div className="cc-site__panel-heading">
+                <strong>School structure</strong>
+                <span>Core records</span>
+              </div>
+              <div className="cc-site__structure-row"><span className="cc-site__structure-dot" />Classes & subjects</div>
+              <div className="cc-site__structure-row"><span className="cc-site__structure-dot is-soft" />School settings</div>
+            </div>
+            <div className="cc-site__workspace-panel">
+              <div className="cc-site__panel-heading">
+                <strong>Attendance</strong>
+                <span>Daily register</span>
+              </div>
+              <div className="cc-site__attendance-states">
+                <span>Present</span>
+                <span>Absent</span>
+                <span>Late</span>
+                <span>Excused</span>
+              </div>
             </div>
           </div>
         </div>
       </div>
-      <div className="preview-floating-card"><span className="floating-icon"><UsersRound size={17} /></span><span><strong>Multi-school</strong><small>One connected structure</small></span></div>
+    </div>
+  );
+}
+
+function AttendanceRegister() {
+  return (
+    <div className="cc-site__register-ui app-frame" data-ui="attendance-register">
+      <div className="cc-site__register-heading">
+        <div>
+          <span>School workspace / Attendance</span>
+          <strong>Daily register</strong>
+        </div>
+        <span className="cc-site__register-state">Record and review</span>
+      </div>
+      <div className="cc-site__register-body">
+        <div>
+          <span>Attendance records</span>
+          <p>Use clear attendance statuses for each school session.</p>
+        </div>
+        <div className="cc-site__attendance-states">
+          <span>Present</span>
+          <span>Absent</span>
+          <span>Late</span>
+          <span>Excused</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WorkspaceSetupFlow() {
+  return (
+    <div className="cc-site__start-flow" data-ui="workspace-setup">
+      <span className="cc-site__start-flow-label">Getting started</span>
+      <div className="cc-site__start-flow-row">
+        <div><span>01</span><strong>Create an account</strong></div>
+        <ArrowRight size={17} aria-hidden="true" />
+        <div><span>02</span><strong>Set up your school</strong></div>
+        <ArrowRight size={17} aria-hidden="true" />
+        <div><span>03</span><strong>Open the workspace</strong></div>
+      </div>
     </div>
   );
 }
@@ -91,172 +197,247 @@ export function LandingPage() {
   const { user } = useAuth();
   const { platformName, logoUrl, maintenanceNotice } = usePlatformBranding();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeQuestion, setActiveQuestion] = useState<number | null>(0);
+  const [activeSection, setActiveSection] = useState('');
+  const workspacePath = user ? '/dashboard' : '/login';
+  const workspaceLabel = user ? 'Open workspace' : 'Create your school';
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    const targets = navigation
+      .map(({ href }) => document.querySelector<HTMLElement>(href))
+      .filter((target): target is HTMLElement => target !== null);
+    const observer = new IntersectionObserver((entries) => {
+      const current = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (current) setActiveSection(current.target.id);
+    }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
+  }, []);
 
   function closeMobileMenu() {
     setMobileMenuOpen(false);
   }
 
   return (
-    <main className="landing-page">
-      <header className="landing-header">
-        <div className="landing-header-inner">
-          <a className="landing-brand" href="#home" onClick={closeMobileMenu}>
-            <span className="landing-brand-mark">{logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={20} />}</span>
+    <>
+      <a className="cc-site__skip" href="#main-content">Skip to content</a>
+      <header className="cc-site__header">
+        <div className="cc-site__header-inner cc-site__wrap wrap">
+          <Link className="cc-site__brand" to="/" onClick={closeMobileMenu}>
+            <span className="cc-site__brand-mark">
+              {logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={19} />}
+            </span>
             <span>{platformName}</span>
-          </a>
-          <button className="landing-menu-toggle" type="button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen}>
+          </Link>
+          <button
+            className="cc-site__menu-toggle"
+            type="button"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="cc-site-navigation"
+          >
             {mobileMenuOpen ? <X size={21} /> : <Menu size={21} />}
           </button>
-          <nav className={`landing-nav${mobileMenuOpen ? ' mobile-open' : ''}`} aria-label="Main navigation">
-            <a href="#features" onClick={closeMobileMenu}>Features</a>
-            <a href="#multi-school" onClick={closeMobileMenu}>Multi-school</a>
-            <a href="#modules" onClick={closeMobileMenu}>Modules</a>
-            <a href="#faq" onClick={closeMobileMenu}>FAQ</a>
-            <div className="landing-mobile-cta">
-              <Link className="landing-button landing-button-secondary" to="/login" onClick={closeMobileMenu}>{user ? 'Open workspace' : 'Sign in'}</Link>
-              <Link className="landing-button landing-button-primary" to="/login" onClick={closeMobileMenu}>{user ? 'Go to dashboard' : 'Get started'} <ArrowRight size={16} /></Link>
+          <nav
+            className="cc-site__navigation"
+            id="cc-site-navigation"
+            data-open={mobileMenuOpen}
+            aria-label="Main navigation"
+          >
+            {navigation.map(({ href, label }) => (
+              <a
+                key={href}
+                href={href}
+                onClick={closeMobileMenu}
+                aria-current={activeSection === href.slice(1) ? 'location' : undefined}
+              >
+                {label}
+              </a>
+            ))}
+            <div className="cc-site__mobile-actions">
+              {!user && <Link className="cc-site__button cc-site__button--quiet" to="/login" onClick={closeMobileMenu}>Sign in</Link>}
+              <Link className="cc-site__button cc-site__button--primary" to={workspacePath} onClick={closeMobileMenu}>
+                {workspaceLabel}<ArrowRight size={16} />
+              </Link>
             </div>
           </nav>
-          <div className="landing-header-actions">
-            <Link className="landing-login-link" to={user ? '/dashboard' : '/login'}>{user ? 'Open workspace' : 'Sign in'}</Link>
-            <Link className="landing-button landing-button-primary landing-header-cta" to="/login">{user ? 'Go to dashboard' : 'Get started'} <ArrowRight size={16} /></Link>
+          <div className="cc-site__header-actions">
+            {!user && <Link className="cc-site__sign-in" to="/login">Sign in</Link>}
+            <Link className="cc-site__button cc-site__button--primary" to={workspacePath}>
+              {workspaceLabel}<ArrowRight size={16} />
+            </Link>
           </div>
         </div>
       </header>
-      {maintenanceNotice && <aside className="platform-maintenance-notice" role="status">{maintenanceNotice}</aside>}
 
-      <section className="landing-hero" id="home">
-        <div className="landing-container landing-hero-grid">
-          <div className="landing-hero-copy">
-            <h1 className="landing-reveal">One connected system for <span>school life.</span></h1>
-            <p className="landing-hero-description landing-reveal">Campus Connect brings school operations, student information, learning, and communication into one organized workspace for schools and campus groups.</p>
-            <div className="landing-hero-actions landing-reveal">
-              <Link className="landing-button landing-button-primary landing-button-large" to="/login">Explore your workspace <ArrowRight size={18} /></Link>
-              <a className="landing-button landing-button-secondary landing-button-large" href="#features"><BookOpenText size={17} /> Explore the platform</a>
+      {maintenanceNotice && (
+        <aside className="cc-site__maintenance" role="status">{maintenanceNotice}</aside>
+      )}
+
+      <main id="main-content">
+        <section className="cc-site__hero" id="home" aria-labelledby="cc-site-title">
+          <div className="cc-site__wrap wrap cc-site__hero-inner">
+            <div className="cc-site__hero-copy">
+              <p className="cc-site__eyebrow"><span />$0 to use</p>
+              <h1 id="cc-site-title">School management software <span>for your school</span></h1>
+              <p className="cc-site__hero-lead">
+                Set up roles, people, student records, classes and attendance in one school-scoped workspace.
+              </p>
+              <div className="cc-site__hero-actions">
+                <Link className="cc-site__button cc-site__button--primary cc-site__button--large" to={workspacePath}>
+                  {workspaceLabel}<ArrowRight size={17} />
+                </Link>
+                <a className="cc-site__button cc-site__button--quiet cc-site__button--large" href="#available">
+                  See what’s available
+                </a>
+              </div>
+              <p className="cc-site__trust-points">School-scoped records <span aria-hidden="true">·</span> Role-based access</p>
             </div>
-            <div className="landing-proof-points landing-reveal">
-              <span><Check size={15} /> School-scoped workspace</span>
-              <span><Check size={15} /> Role-based access</span>
-              <span><Check size={15} /> Built around learning</span>
+            <div className="cc-site__hero-visual">
+              <WorkspaceWindow platformName={platformName} />
             </div>
           </div>
-          <div className="landing-hero-visual landing-reveal"><DashboardPreview /></div>
-        </div>
-        <a className="landing-scroll-cue" href="#features">Discover the platform <ChevronDown size={15} /></a>
-      </section>
+        </section>
 
-      <section className="landing-section landing-features" id="features">
-        <div className="landing-container">
-          <div className="landing-section-heading landing-reveal">
-            <h2>Bring the school day into focus.</h2>
-            <p>A shared foundation for the everyday work of running a school and supporting learning.</p>
+        <section className="cc-site__section" id="available" aria-labelledby="cc-site-essentials-title">
+          <div className="cc-site__wrap wrap">
+            <header className="cc-site__section-heading">
+              <h2 id="cc-site-essentials-title">School essentials</h2>
+              <p className="cc-site__eyebrow">The everyday essentials</p>
+              <p>Start with the practical tools schools need to organize core information and daily routines.</p>
+            </header>
+            <div className="cc-site__essentials-grid">
+              {essentials.map(({ icon: Icon, title, description }) => (
+                <article className="cc-site__essential-card" key={title}>
+                  <span className="cc-site__icon-tile" aria-hidden="true"><Icon size={21} strokeWidth={1.8} /></span>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </article>
+              ))}
+            </div>
+            <AttendanceRegister />
           </div>
-          <div className="landing-feature-grid">
-            {features.map(({ icon: Icon, tone, title, description }) => (
-              <article className="landing-feature-card" key={title}>
-                <span className={`landing-feature-icon ${tone}`}><Icon size={21} strokeWidth={1.8} /></span>
-                <h3>{title}</h3><p>{description}</p><span className="landing-card-line" aria-hidden="true" />
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="landing-section landing-multischool" id="multi-school">
-        <div className="landing-container landing-multischool-grid">
-          <div className="landing-multischool-copy">
-            <h2 className="landing-reveal">A wider view for connected schools.</h2>
-            <p className="landing-multischool-lead landing-reveal">Give each school its own workspace and keep access organized through school membership.</p>
-            <ul className="landing-check-list">
-              <li className="landing-reveal"><span><Check size={15} /></span><div><strong>Separate school workspaces</strong><p>Keep records associated with the school they belong to.</p></div></li>
-              <li className="landing-reveal"><span><Check size={15} /></span><div><strong>School memberships and roles</strong><p>Connect users to the schools and responsibilities they serve.</p></div></li>
-              <li className="landing-reveal"><span><Check size={15} /></span><div><strong>Room to grow</strong><p>Extend the platform as academic and administrative needs change.</p></div></li>
-            </ul>
-          </div>
-          <div className="landing-network-card landing-reveal">
-            <div className="network-card-header"><span className="network-card-title"><span className="network-mark"><UsersRound size={17} /></span>Workspace structure</span><span className="network-status">Illustrative model</span></div>
-            <div className="network-connector" aria-hidden="true"><span /><span /><span /></div>
-            <div className="network-nodes">
-              <div className="network-node network-node-main"><span className="node-icon node-violet"><LayoutDashboard size={19} /></span><span><strong>Campus Connect</strong><small>Multi-school platform</small></span><ArrowRight size={15} /></div>
-              <div className="network-child-nodes">
-                <div className="network-node"><span className="node-icon node-blue"><GraduationCap size={17} /></span><span><strong>School workspace</strong><small>School-scoped records</small></span></div>
-                <div className="network-node"><span className="node-icon node-teal"><BookOpen size={17} /></span><span><strong>School workspace</strong><small>School-scoped records</small></span></div>
-                <div className="network-node network-node-muted"><span className="node-icon node-muted"><Users size={17} /></span><span><strong>Additional school</strong><small>Separate membership</small></span></div>
+        <section className="cc-site__section cc-site__section--roles" id="roles" aria-labelledby="cc-site-roles-title">
+          <div className="cc-site__wrap wrap">
+            <header className="cc-site__section-heading">
+              <h2 id="cc-site-roles-title">School roles</h2>
+              <p className="cc-site__eyebrow">People & permissions</p>
+              <p>Give each person a relevant view. School membership and role determine access, with database policies enforcing those boundaries.</p>
+            </header>
+            <div className="cc-site__roles-layout">
+              <div className="cc-site__role-list">
+                {roles.map(({ icon: Icon, title, description }) => (
+                  <article className="cc-site__role-item" key={title}>
+                    <span className="cc-site__role-icon" aria-hidden="true"><Icon size={18} /></span>
+                    <div><h3>{title}</h3><p>{description}</p></div>
+                  </article>
+                ))}
+              </div>
+              <div className="cc-site__access-diagram" data-ui="school-access">
+                <div className="cc-site__diagram-title"><LockKeyhole size={17} /><strong>School-scoped access</strong></div>
+                <div className="cc-site__diagram-flow">
+                  <div className="cc-site__diagram-node">
+                    <Building2 size={18} />
+                    <span><strong>School workspace</strong><small>School membership</small></span>
+                  </div>
+                  <ArrowDown className="cc-site__diagram-arrow" size={17} aria-hidden="true" />
+                  <div className="cc-site__diagram-node">
+                    <ShieldCheck size={18} />
+                    <span><strong>Assigned role</strong><small>Approved permissions</small></span>
+                  </div>
+                  <ArrowDown className="cc-site__diagram-arrow" size={17} aria-hidden="true" />
+                  <div className="cc-site__diagram-node cc-site__diagram-node--result">
+                    <Check size={18} />
+                    <span><strong>Permitted records</strong><small>Enforced in the database</small></span>
+                  </div>
+                </div>
+                <p className="cc-site__diagram-note">Access is more than a hidden menu item.</p>
               </div>
             </div>
-            <div className="network-card-footer"><ShieldCheck size={15} /><span>School membership controls access to school records.</span></div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="landing-section landing-modules" id="modules">
-        <div className="landing-container">
-          <div className="landing-section-heading landing-reveal">
-            <h2>One place for essential school workflows.</h2>
-            <p>Campus Connect is being built to bring these school information, operations, and learning workflows together.</p>
-          </div>
-          <div className="landing-modules-grid">
-            {modules.map(([number, title, description]) => (
-              <article className="landing-module-card landing-reveal" key={number}>
-                <span>{number}</span><h3>{title}</h3><p>{description}</p>
+        <section className="cc-site__section cc-site__section--availability" id="availability" aria-labelledby="cc-site-availability-title">
+          <div className="cc-site__wrap wrap">
+            <header className="cc-site__section-heading">
+              <h2 id="cc-site-availability-title">Current school features</h2>
+              <p className="cc-site__eyebrow">Clear about what’s ready</p>
+              <p>Start with core administration today. We won’t present work in progress as a finished feature.</p>
+            </header>
+            <div className="cc-site__availability-grid">
+              <article className="cc-site__availability-card cc-site__availability-card--ready" data-ui="available-features">
+                <div className="cc-site__availability-label"><span><Check size={15} /></span>Available today</div>
+                <ul>
+                  <li><Check size={16} />Account and school setup</li>
+                  <li><Check size={16} />School settings and core directories</li>
+                  <li><Check size={16} />Classes, subjects and attendance</li>
+                  <li><Check size={16} />School dashboard</li>
+                </ul>
               </article>
-            ))}
+              <article className="cc-site__availability-card cc-site__availability-card--building" data-ui="work-in-progress">
+                <div className="cc-site__availability-label"><span><Settings2 size={15} /></span>Still in development</div>
+                <p>Additional learning and communication workflows are being built. Availability may depend on the school module and the person’s role.</p>
+                <div className="cc-site__development-line" aria-hidden="true"><span /><span /><span /></div>
+              </article>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="landing-section landing-flow">
-        <div className="landing-container">
-          <div className="landing-section-heading landing-reveal">
-            <h2>From school structure to learning progress.</h2>
+        <section className="cc-site__section cc-site__section--faq" id="faq" aria-labelledby="cc-site-faq-title">
+          <div className="cc-site__wrap wrap cc-site__faq-layout">
+            <header className="cc-site__section-heading">
+              <h2 id="cc-site-faq-title">Campus Connect questions</h2>
+              <p className="cc-site__eyebrow">Before you begin</p>
+              <p>What to expect from Campus Connect today.</p>
+            </header>
+            <div className="cc-site__faq-list">
+              {questions.map(({ question, answer }) => (
+                <article className="cc-site__faq-item" key={question}>
+                  <h3>{question}</h3>
+                  <p>{answer}</p>
+                </article>
+              ))}
+            </div>
           </div>
-          <div className="landing-flow-grid">
-            <article className="landing-flow-card landing-reveal"><span className="flow-number">01</span><div className="flow-icon"><Building2 size={22} /></div><h3>Set up your school</h3><p>Define school workspaces, academic groups, records, and who can access them.</p></article>
-            <article className="landing-flow-card landing-reveal"><span className="flow-number">02</span><div className="flow-icon"><ClipboardCheck size={22} /></div><h3>Coordinate everyday work</h3><p>Bring attendance, school communication, schedules, and learning into daily use.</p></article>
-            <article className="landing-flow-card landing-reveal"><span className="flow-number">03</span><div className="flow-icon"><BookOpenText size={22} /></div><h3>Support learning</h3><p>Keep academic information and learning workflows connected to each student.</p></article>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="landing-section landing-faq" id="faq">
-        <div className="landing-container landing-faq-container">
-          <div className="landing-section-heading landing-reveal">
-            <h2>Good to know.</h2>
-            <p>Some practical details about Campus Connect.</p>
-          </div>
-          <div className="landing-faq-list">
-            {questions.map(({ question, answer }, index) => {
-              const expanded = activeQuestion === index;
-              const answerId = `landing-faq-answer-${index}`;
-              return <article className={`landing-faq-item landing-reveal${expanded ? ' expanded' : ''}`} key={question}>
-                <h3><button type="button" aria-expanded={expanded} aria-controls={answerId} onClick={() => setActiveQuestion(expanded ? null : index)}><span>{question}</span><span className="faq-plus" aria-hidden="true" /></button></h3>
-                <div className="landing-faq-answer" id={answerId} hidden={!expanded}><p>{answer}</p></div>
-              </article>;
-            })}
-          </div>
-        </div>
-      </section>
+      </main>
 
-      <section className="landing-cta-section" id="contact">
-        <div className="landing-container">
-          <div className="landing-cta-card landing-reveal">
-            <div className="cta-glow" aria-hidden="true" />
-            <h2>Bring your school information and learning into one workspace.</h2>
-            <p>Start by setting up an account and creating your school workspace.</p>
-            <Link className="landing-button landing-button-primary landing-button-large" to="/login">Get started <ArrowRight size={18} /></Link>
+      <footer className="cc-site__closing" id="start" aria-labelledby="cc-site-start-title">
+        <div className="cc-site__wrap wrap cc-site__closing-inner">
+          <div className="cc-site__closing-copy">
+            <p className="cc-site__eyebrow"><span />$0 to use</p>
+            <h2 id="cc-site-start-title">Create a school workspace</h2>
+            <p>Bring your school’s core records and everyday administration into one place.</p>
+            <Link className="cc-site__button cc-site__button--primary cc-site__button--large" to={workspacePath}>
+              {workspaceLabel}<ArrowRight size={17} />
+            </Link>
           </div>
+          <WorkspaceSetupFlow />
         </div>
-      </section>
-
-      <footer className="landing-footer">
-        <div className="landing-container landing-footer-inner">
-          <a className="landing-brand" href="#home"><span className="landing-brand-mark">{logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={18} />}</span><span>{platformName}</span></a>
-          <p>School information, operations, and learning in one connected system.</p>
-          <a href="#home" className="landing-back-top">Back to top ↑</a>
+        <div className="cc-site__wrap wrap cc-site__closing-footer">
+          <Link className="cc-site__brand" to="/">
+            <span className="cc-site__brand-mark">
+              {logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={18} />}
+            </span>
+            <span>{platformName}</span>
+          </Link>
+          <span>© {new Date().getFullYear()} {platformName}</span>
         </div>
-        <div className="landing-container landing-footer-bottom"><span>{platformName}</span><Link to="/login">Sign in to your workspace</Link></div>
       </footer>
-    </main>
+    </>
   );
 }

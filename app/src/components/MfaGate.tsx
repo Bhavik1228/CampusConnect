@@ -4,13 +4,14 @@ import { ErrorState, LoadingState } from './Feedback';
 import { MfaAuthenticator } from './MfaAuthenticator';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
+import { TemporaryPasswordChangePage } from '../pages/TemporaryPasswordChangePage';
 
 interface MfaPolicy {
   require_mfa: boolean;
   mfa_methods: string[];
 }
 
-type GateState = 'loading' | 'allowed' | 'required' | 'unsupported' | 'error';
+type GateState = 'loading' | 'allowed' | 'required' | 'unsupported' | 'password-required' | 'error';
 
 export function MfaGate() {
   const { activeMembership } = useAuth();
@@ -31,6 +32,16 @@ export function MfaGate() {
     setError('');
     void (async () => {
       try {
+        if (activeMembership?.role === 'student') {
+          const { data: credentialStatus, error: credentialStatusError } = await requireSupabase()
+            .rpc('get_student_password_change_status', { target_school: schoolId });
+          if (credentialStatusError) throw credentialStatusError;
+          const status = Array.isArray(credentialStatus) ? credentialStatus[0] : null;
+          if (status?.must_change_password) {
+            if (active) setState('password-required');
+            return;
+          }
+        }
         const { data, error: policyError } = await requireSupabase().rpc('get_school_mfa_policy', {
           target_school: schoolId,
         });
@@ -69,9 +80,10 @@ export function MfaGate() {
       }
     })();
     return () => { active = false; };
-  }, [location.pathname, schoolId, retryKey]);
+  }, [location.pathname, schoolId, retryKey, activeMembership?.role]);
 
-  if (location.pathname === '/account-security') return <Outlet />;
+  if (location.pathname === '/account-security' && state !== 'password-required') return <Outlet />;
+  if (state === 'password-required') return <TemporaryPasswordChangePage />;
   if (state === 'loading') return <div className="page-content"><LoadingState label="Checking your school’s sign-in security requirement…" /></div>;
   if (state === 'allowed') return <Outlet />;
   if (state === 'required') return <main className="mfa-gate">

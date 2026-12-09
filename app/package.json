@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
+    "test:student-credentials": "node --test tests/student-login.test.mjs",
     "import:authorized-paper": "node scripts/import-authorized-paper.mjs"
   },
   "dependencies": {
