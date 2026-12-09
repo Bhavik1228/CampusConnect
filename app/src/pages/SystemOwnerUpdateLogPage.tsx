@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, History, RefreshCw, Trash2, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Bell, RefreshCw, Trash2 } from 'lucide-react';
 import { ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
-import type { AppRole } from '../types/database';
+import type { AppRole, SystemUpdateLog } from '../types/database';
 
 type UpdateLogForm = {
   title: string;
@@ -177,7 +176,9 @@ export function SystemOwnerUpdateLogPage() {
               <h2>{activeLogs.length} active update{activeLogs.length === 1 ? '' : 's'}</h2>
               <p>Users see these on login until they dismiss them.</p>
             </div>
-            <RefreshCw size={16} onClick={() => void loadLogs()} style={{ cursor: 'pointer' }} title="Refresh" />
+            <button type="button" className="icon-button" onClick={() => void loadLogs()} title="Refresh" aria-label="Refresh update logs">
+              <RefreshCw size={16} />
+            </button>
           </div>
           <div className="system-owner-update-list">
             {activeLogs.map((log) => (

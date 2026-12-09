@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, GraduationCap, Plus, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { GraduationCap, Plus, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
 import { createPrerequisiteRecord } from '../lib/prerequisite-records';
@@ -322,7 +322,7 @@ export function DirectoryPage({ kind }: { kind: Kind }) {
               <label className="field">
                 <span>School subdomain</span>
                 <input required maxLength={60} value={subdomain} onChange={(event) => setSubdomain(event.target.value)} placeholder="myschool" />
-                <small>Student login emails use this subdomain: <code>s{studentNumber}{firstName}@{subdomain}.campusconnect.example</code></small>
+                <small>Student login emails use this format: <code>s12345john@{subdomain || 'myschool'}.campusconnect.example</code></small>
               </label>
               <div className="staff-form-actions">
                 <button className="button button-primary" type="submit" disabled={generatingCredentials || !subdomain.trim()}>

@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, GraduationCap, Mail, RefreshCw, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Mail, RefreshCw, ShieldCheck } from 'lucide-react';
 import { ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -12,7 +11,7 @@ type StudentRow = {
   last_name: string;
   email: string | null;
   class_id: string | null;
-  school_classes: { name: string } | null;
+  school_classes: { name: string }[];
   has_credential: boolean;
 };
 
@@ -23,8 +22,6 @@ type CredentialPreview = {
   email: string;
   temporary_password: string;
 };
-
-const EMPTY_FORM = { subdomain: '' };
 
 export function StudentCredentialSetupPage() {
   const { activeMembership, user } = useAuth();
@@ -171,7 +168,7 @@ export function StudentCredentialSetupPage() {
               <small>Only lowercase letters, numbers, and hyphens. This becomes the part before @ in student login emails.</small>
             </label>
             <p className="accounting-help">
-              Generated email format: <code>s{studentNumber}{firstName}@{subdomain}</code>
+              Generated email format: <code>s12345john@{subdomainLabel || 'school.campusconnect.example'}</code>
               <br />
               Students receive a temporary password by email and must change it on first login.
             </p>
@@ -245,7 +242,7 @@ export function StudentCredentialSetupPage() {
                     <tr key={student.id}>
                       <td>{student.first_name} {student.last_name}</td>
                       <td>{student.student_number}</td>
-                      <td>{student.school_classes?.name ?? 'Not assigned'}</td>
+                      <td>{student.school_classes[0]?.name ?? 'Not assigned'}</td>
                       <td>
                         <button className="icon-button" title="Generate credential" onClick={() => void regenerateStudent(student.id)} disabled={generating}>
                           <Mail size={14} />

@@ -13,7 +13,6 @@ type UpdateLog = {
 export function UpdateLogBanner() {
   const { user, activeMembership } = useAuth();
   const [logs, setLogs] = useState<UpdateLog[]>([]);
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -38,7 +37,6 @@ export function UpdateLogBanner() {
       const dismissedIds = new Set((dismissedResult.data ?? []).map((row) => row.update_log_id));
       const undismissed = allLogs.filter((log) => !dismissedIds.has(log.id));
       setLogs(undismissed);
-      setDismissed(dismissedIds);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Could not load updates.');
     } finally {
@@ -56,7 +54,6 @@ export function UpdateLogBanner() {
         .insert({ user_id: user.id, update_log_id: logId });
       if (insertError) throw insertError;
       setLogs((current) => current.filter((log) => log.id !== logId));
-      setDismissed((current) => new Set([...current, logId]));
     } catch (dismissError) {
       console.error('Could not dismiss update log.', dismissError);
     }
