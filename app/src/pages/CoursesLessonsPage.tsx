@@ -296,7 +296,9 @@ export function CoursesLessonsPage() {
   return (
     <div className="page-stack courses-page">
       <div className="page-heading">
-        <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>Courses &amp; lessons</h1><p>Organize subject courses into units and track lesson progress for each class.</p></div>
+        <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>{role === 'student' ? 'My courses' : 'Courses &amp; lessons'}</h1><p>{role === 'student'
+          ? 'Open your published courses, follow each lesson, and keep track of your progress.'
+          : 'Organize subject courses into units and track lesson progress for each class.'}</p></div>
         {(isSchoolManager || role === 'teacher') && <button className="button button-primary" onClick={() => openCourse()}><Plus size={16} /> New course</button>}
       </div>
       {notice && <p className="inline-success" role="status">{notice}</p>}
@@ -305,20 +307,20 @@ export function CoursesLessonsPage() {
         <div className="courses-layout">
           <section className="content-card courses-list-card">
             <div className="section-heading"><div><span className="eyebrow">Course pages</span><h2>Your courses</h2></div><span className="test-count">{courses.length}</span></div>
-            {courses.length === 0 ? <div className="test-empty"><span><BookOpen size={20} /></span><strong>No courses yet</strong><p>Create a course and link it to a school subject, class and teacher.</p></div> : <div className="course-list">
+            {courses.length === 0 ? <div className="test-empty"><span><BookOpen size={20} /></span><strong>{role === 'student' ? 'No published courses yet' : 'No courses yet'}</strong><p>{role === 'student' ? 'Your teachers’ published courses will appear here.' : 'Create a course and link it to a school subject, class and teacher.'}</p></div> : <div className="course-list">
               {courses.map((course) => <button key={course.id} className={`course-list-item${course.id === courseId ? ' selected' : ''}`} onClick={() => { setCourseId(course.id); setLessonId(''); }}>
                 <strong>{course.title}</strong><span>{course.subject?.name ?? 'Subject'} · {course.school_class?.name ?? 'Class'}</span><small>{course.teacher ? `${course.teacher.first_name} ${course.teacher.last_name}` : 'Teacher unassigned'} · {course.status}</small>
               </button>)}
             </div>}
           </section>
-          {!activeCourse ? <section className="content-card course-empty"><BookOpen size={25} /><h2>Choose a course</h2><p>Course units and lessons will appear here.</p></section> : <section className="content-card course-detail-card">
+          {!activeCourse ? <section className="content-card course-empty"><BookOpen size={25} /><h2>{role === 'student' ? 'Choose one of your courses' : 'Choose a course'}</h2><p>{role === 'student' ? 'Select a course to open its published lessons and resources.' : 'Course units and lessons will appear here.'}</p></section> : <section className="content-card course-detail-card">
             <div className="course-detail-heading">
               <div><span className="eyebrow">{activeCourse.subject?.name} · {activeCourse.school_class?.name}</span><h2>{activeCourse.title}</h2><p>{activeCourse.description || 'No course description added.'}</p></div>
               {canManageCourse && <div className="course-actions"><button className="icon-button" onClick={() => openCourse(activeCourse)} aria-label="Edit course"><Pencil size={16} /></button><button className="icon-button danger-icon" onClick={() => void deleteRecord('lesson_courses', activeCourse.id, 'course')} aria-label="Delete course"><Trash2 size={16} /></button></div>}
             </div>
             {activeCourse.objectives && <div className="course-objectives"><strong>Course objectives</strong><p>{activeCourse.objectives}</p></div>}
             <div className="course-units-heading"><div><span className="eyebrow">Learning structure</span><h3>Units &amp; lessons</h3></div>{canManageCourse && <div className="course-actions"><button className="button button-quiet" onClick={() => { setUnitForm({ ...emptyUnit }); setEditingId(''); setDialog('unit'); }}><Plus size={15} /> Add unit</button></div>}</div>
-            {units.length === 0 ? <div className="course-empty"><p>No units yet. Start by organizing this course into a unit.</p></div> : units.map((unit) => <div className="lesson-unit" key={unit.id}>
+            {units.length === 0 ? <div className="course-empty"><p>{role === 'student' ? 'Your teacher has not published course units yet.' : 'No units yet. Start by organizing this course into a unit.'}</p></div> : units.map((unit) => <div className="lesson-unit" key={unit.id}>
               <div className="lesson-unit-heading"><div><h4>{unit.title}</h4>{unit.description && <p>{unit.description}</p>}</div>{canManageCourse && <button className="icon-button danger-icon" onClick={() => void deleteRecord('lesson_units', unit.id, 'unit')} aria-label={`Delete ${unit.title}`}><Trash2 size={15} /></button>}</div>
               {lessons.filter((lesson) => lesson.unit_id === unit.id).map((lesson) => <article className={`lesson-row${lesson.id === lessonId ? ' selected' : ''}`} key={lesson.id}>
                 <button className="lesson-row-main" onClick={() => setLessonId(lesson.id)}><span className="lesson-row-icon"><ClipboardList size={16} /></span><span><strong>{lesson.title}</strong><small>{lesson.published ? 'Published' : 'Draft'} · {completions.filter((completion) => completion.lesson_id === lesson.id).length} completion{completions.filter((completion) => completion.lesson_id === lesson.id).length === 1 ? '' : 's'}</small></span></button>

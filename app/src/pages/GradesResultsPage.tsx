@@ -138,12 +138,14 @@ function median(values: number[]) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-async function loadSchoolStudents(schoolId: string) {
+async function loadSchoolStudents(schoolId: string, profileId?: string) {
   const rows: Student[] = [];
   for (let offset = 0; ; offset += 500) {
-    const { data, error } = await requireSupabase().from('students')
+    let query = requireSupabase().from('students')
       .select('id,student_number,first_name,last_name,status,class_id')
-      .eq('school_id', schoolId).order('last_name').order('first_name').order('id').range(offset, offset + 499);
+      .eq('school_id', schoolId);
+    if (profileId) query = query.eq('profile_id', profileId);
+    const { data, error } = await query.order('last_name').order('first_name').order('id').range(offset, offset + 499);
     if (error) throw error;
     const batch = (data ?? []) as Student[];
     rows.push(...batch);
@@ -151,11 +153,13 @@ async function loadSchoolStudents(schoolId: string) {
   }
 }
 
-async function loadSchoolResults(schoolId: string) {
+async function loadSchoolResults(schoolId: string, studentId?: string) {
   const rows: Result[] = [];
   for (let offset = 0; ; offset += 500) {
-    const { data, error } = await requireSupabase().from('learning_assessment_results')
-      .select('*').eq('school_id', schoolId)
+    let query = requireSupabase().from('learning_assessment_results')
+      .select('*').eq('school_id', schoolId);
+    if (studentId) query = query.eq('student_id', studentId).eq('status', 'published');
+    const { data, error } = await query
       .order('assessment_date', { ascending: false }).order('created_at', { ascending: false }).order('id')
       .range(offset, offset + 499);
     if (error) throw error;
@@ -398,6 +402,7 @@ export function GradesResultsPage() {
   const { activeMembership, user } = useAuth();
   const schoolId = activeMembership?.school_id;
   const role = activeMembership?.role;
+  const isStudent = role === 'student';
   const isSchoolAdmin = role === 'school_admin';
   const canManage = isSchoolAdmin || role === 'academic_coordinator';
   const canRecordResults = canManage || role === 'teacher';
@@ -467,9 +472,16 @@ export function GradesResultsPage() {
       setClasses([]);
       try {
         const client = requireSupabase();
-        const [loadedResults, loadedStudents, loadedClasses, assessmentResponse, scaleResponse, templateResponse, brandingResponse] = await Promise.all([
-          loadSchoolResults(activeSchoolId),
-          loadSchoolStudents(activeSchoolId),
+        if (role === 'student' && !user?.id) {
+          throw new Error('Your student account could not be verified. Sign out and back in, then try again.');
+        }
+        const loadedStudents = await loadSchoolStudents(activeSchoolId, role === 'student' ? user?.id : undefined);
+        const ownStudentId = role === 'student' ? loadedStudents[0]?.id : undefined;
+        const loadedResultsPromise = role === 'student' && !ownStudentId
+          ? Promise.resolve([])
+          : loadSchoolResults(activeSchoolId, ownStudentId);
+        const [loadedResults, loadedClasses, assessmentResponse, scaleResponse, templateResponse, brandingResponse] = await Promise.all([
+          loadedResultsPromise,
           loadSchoolClasses(activeSchoolId),
           client.from('learning_assessments').select('id, title, subject, total_marks').eq('school_id', activeSchoolId).order('title'),
           client.from('school_academic_policies').select('grading_scale, grade_boundaries, report_card_template').eq('school_id', activeSchoolId).maybeSingle(),
@@ -514,7 +526,7 @@ export function GradesResultsPage() {
     }
     void load(activeSchoolId);
     return () => { alive = false; };
-  }, [schoolId, canManage]);
+  }, [schoolId, canManage, role, user?.id]);
 
   const studentsById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
   const assessmentsById = useMemo(() => new Map(assessments.map((assessment) => [assessment.id, assessment])), [assessments]);
@@ -923,7 +935,9 @@ export function GradesResultsPage() {
     <>
     <div className="page-stack grades-page">
       <header className="page-heading">
-        <div><span className="eyebrow">Academic workspace</span><h1>Grades &amp; results</h1><p>Record marks, review achievement, and publish polished student reports.</p></div>
+        <div><span className="eyebrow">{isStudent ? activeMembership?.school.name : 'Academic workspace'}</span><h1>{isStudent ? 'My published results' : 'Grades &amp; results'}</h1><p>{isStudent
+          ? 'Review marks and teacher feedback that your school has released.'
+          : 'Record marks, review achievement, and publish polished student reports.'}</p></div>
         {activeView === 'reports' && <button className="button button-primary" onClick={() => void downloadAllReports()} disabled={!publishedResults.length}><Download size={15} />Download all reports</button>}
       </header>
       {error && <ErrorState message={error} />}
@@ -937,9 +951,15 @@ export function GradesResultsPage() {
       {activeView === 'results' && (
         <>
           <div className="grades-summary-grid">
-            <article className="grades-stat"><span><FileText size={16} /></span><small>ASSESSMENTS RECORDED</small><strong>{results.length}</strong></article>
-            <article className="grades-stat"><span><ShieldCheck size={16} /></span><small>AWAITING APPROVAL</small><strong>{results.filter((result) => result.status === 'draft').length}</strong></article>
-            <article className="grades-stat"><span><Award size={16} /></span><small>PUBLISHED RESULTS</small><strong>{publishedResults.length}</strong></article>
+            {isStudent ? <>
+              <article className="grades-stat"><span><Award size={16} /></span><small>RESULTS RELEASED</small><strong>{publishedResults.length}</strong></article>
+              <article className="grades-stat"><span><MessageSquare size={16} /></span><small>FEEDBACK SHARED</small><strong>{publishedResults.filter((result) => Boolean(result.teacher_comment || result.notes)).length}</strong></article>
+              <article className="grades-stat"><span><FileText size={16} /></span><small>SUBJECTS ASSESSED</small><strong>{new Set(publishedResults.map((result) => assessmentsById.get(result.assessment_id)?.subject).filter(Boolean)).size}</strong></article>
+            </> : <>
+              <article className="grades-stat"><span><FileText size={16} /></span><small>ASSESSMENTS RECORDED</small><strong>{results.length}</strong></article>
+              <article className="grades-stat"><span><ShieldCheck size={16} /></span><small>AWAITING APPROVAL</small><strong>{results.filter((result) => result.status === 'draft').length}</strong></article>
+              <article className="grades-stat"><span><Award size={16} /></span><small>PUBLISHED RESULTS</small><strong>{publishedResults.length}</strong></article>
+            </>}
           </div>
           {canRecordResults && <>
             <div className="grades-entry-modes" role="tablist" aria-label="Mark entry mode">
@@ -1013,17 +1033,27 @@ export function GradesResultsPage() {
           </section>}
           </>}
           <section className="content-card grades-list-card">
-            <div className="section-heading"><div><span className="eyebrow">Assessment history</span><h2>Student results</h2></div><span className="table-count">{filteredResults.length} records</span></div>
+            <div className="section-heading"><div><span className="eyebrow">{isStudent ? 'Published assessment history' : 'Assessment history'}</span><h2>{isStudent ? 'My results' : 'Student results'}</h2></div><span className="table-count">{filteredResults.length} records</span></div>
             <div className="grades-filters">
-              <label className="table-search"><FileText size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search students and assessments" /></label>
-              <select aria-label="Filter by student" value={studentFilter} onChange={(event) => setStudentFilter(event.target.value)}><option value="">All students</option>{students.map((student) => <option key={student.id} value={student.id}>{student.first_name} {student.last_name}</option>)}</select>
-              <select aria-label="Filter by assessment" value={assessmentFilter} onChange={(event) => setAssessmentFilter(event.target.value)}><option value="">All assessments</option>{assessments.map((assessment) => <option key={assessment.id} value={assessment.id}>{assessment.title}</option>)}</select>
+              <label className="table-search"><FileText size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isStudent ? 'Search your subjects and assessments' : 'Search students and assessments'} /></label>
+              {!isStudent && <select aria-label="Filter by student" value={studentFilter} onChange={(event) => setStudentFilter(event.target.value)}><option value="">All students</option>{students.map((student) => <option key={student.id} value={student.id}>{student.first_name} {student.last_name}</option>)}</select>}
+              {!isStudent && <select aria-label="Filter by assessment" value={assessmentFilter} onChange={(event) => setAssessmentFilter(event.target.value)}><option value="">All assessments</option>{assessments.map((assessment) => <option key={assessment.id} value={assessment.id}>{assessment.title}</option>)}</select>}
             </div>
-            <div className="table-scroll"><table className="grades-table"><thead><tr><th>Student / assessment</th><th>Date</th><th>Marks</th><th>Grade</th><th>Status</th><th>Teacher comment</th><th>Actions</th></tr></thead><tbody>
+            <div className="table-scroll"><table className="grades-table"><thead><tr>{isStudent
+              ? <><th>Assessment</th><th>Date</th><th>Marks</th><th>Grade</th><th>Status</th><th>Teacher feedback</th></>
+              : <><th>Student / assessment</th><th>Date</th><th>Marks</th><th>Grade</th><th>Status</th><th>Teacher comment</th><th>Actions</th></>}</tr></thead><tbody>
               {filteredResults.map((result) => {
                 const student = studentsById.get(result.student_id);
                 const assessment = assessmentsById.get(result.assessment_id);
                 const resultPercentage = Number(result.percentage);
+                if (isStudent) return <tr key={result.id}>
+                  <td><strong>{assessment?.title ?? 'Published assessment'}</strong><small>{assessment?.subject || 'Assessment'}</small></td>
+                  <td>{formatDate(result.assessment_date)}</td>
+                  <td><strong>{Number(result.marks_obtained).toFixed(1)} / {Number(result.maximum_marks).toFixed(1)}</strong><small>{resultPercentage.toFixed(1)}%</small></td>
+                  <td><span className="grades-letter">{gradeFor(resultPercentage, boundaries)}</span></td>
+                  <td><span className="grades-status status-published">Published</span></td>
+                  <td className="grades-comment-cell">{result.teacher_comment || result.notes || <span className="muted-cell">No feedback shared</span>}</td>
+                </tr>;
                 const canCorrect = result.status === 'draft' || canManage;
                 const resultRevisions = revisions.filter((revision) => revision.result_id === result.id);
                 return <Fragment key={result.id}><tr>
@@ -1042,7 +1072,7 @@ export function GradesResultsPage() {
                   </div></td>
                 </tr>{expandedAuditResult === result.id && <tr className="grades-audit-row"><td colSpan={7}><div className="grades-audit-history"><strong><History size={14} /> Correction history</strong>{resultRevisions.map((revision, index) => <article key={`${revision.result_id}-${revision.created_at}-${index}`}><span>{formatDate(revision.created_at.slice(0, 10))}</span><span>Previous mark: {Number(revision.previous_marks).toFixed(1)}</span><span>{revision.previous_comment ? `Previous comment: ${revision.previous_comment}` : 'No previous teacher comment'}</span><em>Reason: {revision.reason}</em></article>)}</div></td></tr>}</Fragment>;
               })}
-            </tbody></table>{filteredResults.length === 0 && <div className="grades-empty"><Award size={22} /><strong>No matching student results</strong><span>Record assessment marks or adjust the selected filters.</span></div>}</div>
+            </tbody></table>{filteredResults.length === 0 && <div className="grades-empty"><Award size={22} /><strong>{isStudent ? 'No published results yet' : 'No matching student results'}</strong><span>{isStudent ? 'Your results will appear here after your school publishes them.' : 'Record assessment marks or adjust the selected filters.'}</span></div>}</div>
           </section>
         </>
       )}

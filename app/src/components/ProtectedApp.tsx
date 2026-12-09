@@ -199,6 +199,13 @@ function AcademicLeadGate() {
   return allowed ? <Outlet /> : <Navigate to="/learning" replace />;
 }
 
+function StudentManagementGate() {
+  const { activeMembership } = useAuth();
+  return activeMembership?.role === 'student'
+    ? <Navigate to="/dashboard" replace />
+    : <Outlet />;
+}
+
 export function ProtectedApp() {
   return (
     <PlatformBrandingProvider>
@@ -235,16 +242,27 @@ export function ProtectedApp() {
           <Route element={<MfaGate />}>
           <Route path="/account-security" element={<AccountSecurityPage />} />
           <Route element={<AppShell />}>
-          <Route path="/permissions" element={<PermissionsManagementPage />} />
-          <Route path="/setup-health" element={<SetupHealthPage />} />
-          <Route path="/academic-planning" element={<AcademicPlanningPage />} />
           <Route path="/support" element={<SupportPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/my-profile" element={<StudentProfilePage />} />
-          <Route path="/student-credentials" element={<StudentCredentialSetupPage />} />
           <Route path="/change-temporary-password" element={<TemporaryPasswordChangePage />} />
-          <Route path="/behaviour/report/:recordId" element={<StudentBehaviourPage />} />
           <Route path="/behaviour/my" element={<StudentBehaviourFamilyPage />} />
+          <Route path="/announcements" element={<AnnouncementsPage />} />
+          <Route path="/timetable" element={<TimetableDashboardPage />} />
+          <Route path="/attendance" element={<AttendancePage />} />
+          <Route path="/courses-lessons" element={<CoursesLessonsPage />} />
+          <Route path="/learning-materials" element={<LearningMaterialsPage />} />
+          <Route path="/library" element={<LibraryPage />} />
+          <Route path="/assignments" element={<AssignmentsPage />} />
+          <Route path="/grades-results" element={<GradesResultsPage />} />
+          <Route path="/calendar" element={<AcademicPages kind="calendar" />} />
+          <Route path="/messaging" element={<MessagingPage />} />
+          <Route element={<StudentManagementGate />}>
+          <Route path="/permissions" element={<PermissionsManagementPage />} />
+          <Route path="/setup-health" element={<SetupHealthPage />} />
+          <Route path="/academic-planning" element={<AcademicPlanningPage />} />
+          <Route path="/student-credentials" element={<StudentCredentialSetupPage />} />
+          <Route path="/behaviour/report/:recordId" element={<StudentBehaviourPage />} />
           <Route path="/students" element={<StudentsPage />} />
           <Route path="/guardian-contact-verification" element={<GuardianContactVerificationPage />} />
           <Route path="/parent-access" element={<ParentAccessPage />} />
@@ -255,7 +273,6 @@ export function ProtectedApp() {
           <Route path="/website-management" element={<WebsiteManagementPage />} />
           <Route path="/admin-workflows" element={<AdministrativeWorkflowsPage />} />
           <Route path="/automations" element={<AutomationsPage />} />
-          <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/transport" element={<TransportPage />} />
           <Route path="/facilities" element={<FacilitiesPage />} />
@@ -265,34 +282,26 @@ export function ProtectedApp() {
           <Route path="/compliance" element={<CompliancePage />} />
           <Route path="/classes" element={<ClassStructurePage />} />
           <Route path="/subjects" element={<DirectoryPage kind="subjects" />} />
-          <Route path="/timetable" element={<TimetableDashboardPage />} />
           <Route path="/academic-calendar" element={<AcademicCalendarPage />} />
-          <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/learning" element={<TestMakerPage />} />
           <Route path="/curriculum-intelligence" element={<CurriculumIntelligencePage />} />
           <Route element={<AcademicLeadGate />}>
             <Route path="/past-paper-pipeline" element={<PastPaperPipelinePage />} />
           </Route>
-          <Route path="/courses-lessons" element={<CoursesLessonsPage />} />
-          <Route path="/learning-materials" element={<LearningMaterialsPage />} />
-          <Route path="/library" element={<LibraryPage />} />
           <Route path="/health" element={<HealthPage />} />
           <Route path="/health/report/:visitId" element={<HealthPage />} />
           <Route path="/behaviour" element={<StudentBehaviourPage />} />
           <Route path="/visitors" element={<VisitorsPage />} />
           <Route path="/visitors/verify/:visitId" element={<VisitorsPage />} />
-          <Route path="/assignments" element={<AssignmentsPage />} />
           <Route path="/prerequisite-demo" element={<PrerequisiteDemoPage />} />
           <Route path="/draft-recovery-demo" element={<DraftRecoveryDemoPage />} />
-          <Route path="/grades-results" element={<GradesResultsPage />} />
-          <Route path="/calendar" element={<AcademicPages kind="calendar" />} />
           <Route path="/settings" element={<SchoolSettingsPage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/accounting-staff" element={<Navigate to="/staff" replace />} />
-          <Route path="/messaging" element={<MessagingPage />} />
           <Route path="/family-communications" element={<FamilyCommunicationsPage />} />
           <Route path="/school-data" element={<SchoolDataDashboardPage />} />
           <Route path="/audit-log" element={<AuditLogPage />} />
+          </Route>
           </Route>
           </Route>
         </Route>

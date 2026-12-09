@@ -487,20 +487,24 @@ export function AssignmentsPage() {
 
   return (
     <div className="page-stack assignments-page">
-      <div className="page-heading"><div><span className="eyebrow">{activeMembership?.school.name}</span><h1>Assignments & homework</h1><p>Create class assignments, share learning resources, collect student work, and return feedback.</p></div>
+      <div className="page-heading"><div><span className="eyebrow">{activeMembership?.school.name}</span><h1>{isStudent ? 'My assignments' : 'Assignments & homework'}</h1><p>{isStudent
+        ? 'See what is due, submit your work, and read feedback from your teachers.'
+        : 'Create class assignments, share learning resources, collect student work, and return feedback.'}</p></div>
         <Link className="button button-quiet" to="/prerequisite-demo">Preview quick-create demo</Link>
         {canManage && <button className="button button-primary" onClick={() => { const firstClass = classes[0]?.id ?? ''; const assignedTeacher = teacherId || teachers.find((item) => item.status === 'active' && classTeacherIds.get(firstClass)?.has(item.id))?.id || ''; setError(''); setForm({ ...emptyForm, class_id: firstClass, subject_id: subjects[0]?.id ?? '', teacher_id: assignedTeacher }); setShowCreate(true); }} disabled={role === 'teacher' && !teacherId}><Plus size={16} /> Create assignment</button>}
       </div>
       {notice && <p className="inline-success" role="status">{notice}</p>}
       {error && <ErrorState message={error} />}
       {loading ? <LoadingState label="Loading assignments…" /> : visibleAssignments.length === 0
-        ? <section className="content-card assignments-empty"><span className="module-icon"><ClipboardList size={22} /></span><h2>No assignments yet</h2><p>{canManage ? 'Create a class assignment, add its instructions and deadline, and publish it when ready.' : 'Published assignments for your class will appear here.'}</p></section>
+        ? <section className="content-card assignments-empty"><span className="module-icon"><ClipboardList size={22} /></span><h2>{isStudent ? 'You are all caught up' : 'No assignments yet'}</h2><p>{isStudent
+          ? 'New assignments for your class will appear here when your teachers publish them.'
+          : canManage ? 'Create a class assignment, add its instructions and deadline, and publish it when ready.' : 'Published assignments for your class will appear here.'}</p></section>
         : <div className="assignments-list">{visibleAssignments.map((assignment) => {
           const attachedMaterial = materials.find((item) => item.id === assignment.attached_material_id);
           const assignmentSubmissions = submissions.filter((item) => item.assignment_id === assignment.id);
           const ownSubmission = assignmentSubmissions.find((item) => item.student_id === student?.id);
           return <article className="content-card assignment-card" key={assignment.id}>
-            <div className="assignment-card-heading"><div><span className={`status-pill ${assignment.status === 'published' ? 'status-active' : 'status-muted'}`}>{assignment.status}</span><h2>{assignment.title}</h2><p>{subjectNames.get(assignment.subject_id) ?? 'Subject'} · {classNames.get(assignment.class_id) ?? 'Class'}</p></div>
+            <div className="assignment-card-heading"><div><span className={`status-pill ${assignment.status === 'published' ? 'status-active' : 'status-muted'}`}>{isStudent ? 'Available' : assignment.status}</span><h2>{assignment.title}</h2><p>{subjectNames.get(assignment.subject_id) ?? 'Subject'} · {classNames.get(assignment.class_id) ?? 'Class'}</p></div>
               {canManage && <div className="assignment-actions">{assignment.status === 'draft' && <button className="button button-primary" onClick={() => void setAssignmentStatus(assignment, 'published')}><Send size={14} /> Publish</button>}{assignment.status === 'published' && <button className="button button-quiet" onClick={() => void setAssignmentStatus(assignment, 'archived')}>Archive</button>}</div>}
             </div>
             <p className="assignment-description">{assignment.description || 'No additional instructions provided.'}</p>

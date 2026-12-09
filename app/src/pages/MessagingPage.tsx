@@ -75,6 +75,7 @@ function formatDate(value: string | null) {
 export function MessagingPage() {
   const { activeMembership, user } = useAuth();
   const schoolId = activeMembership?.school_id;
+  const role = activeMembership?.role;
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -276,12 +277,14 @@ export function MessagingPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading internal messages…" />;
+  if (loading) return <LoadingState label={role === 'student' ? 'Loading your messages…' : 'Loading internal messages…'} />;
 
   return (
     <div className="page-stack">
       <div className="page-heading">
-        <div><span className="eyebrow">School workspace</span><h1>Internal messaging</h1><p>Private direct messages for authorized school members.</p></div>
+        <div><span className="eyebrow">{role === 'student' ? 'Student workspace' : 'School workspace'}</span><h1>{role === 'student' ? 'Messages' : 'Internal messaging'}</h1><p>{role === 'student'
+          ? 'Contact teachers and school staff who are authorized to message students.'
+          : 'Private direct messages for authorized school members.'}</p></div>
         <button className="button button-quiet" type="button" onClick={() => setRefreshKey((key) => key + 1)}><RefreshCw size={16} />Refresh</button>
       </div>
       {error && <ErrorState message={error} />}

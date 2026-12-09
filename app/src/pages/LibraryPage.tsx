@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
+import { StudentLibraryPage } from './StudentLibraryPage';
 
 type Book = {
   id: string;
@@ -115,6 +116,13 @@ function publicBookUrl(slug: string, barcode: string, publicLibrary: boolean) {
 }
 
 export function LibraryPage() {
+  const { activeMembership } = useAuth();
+  return activeMembership?.role === 'student'
+    ? <StudentLibraryPage />
+    : <LibraryManagementPage />;
+}
+
+function LibraryManagementPage() {
   const { activeMembership, user } = useAuth();
   const schoolId = activeMembership?.school_id;
   const role = activeMembership?.role;

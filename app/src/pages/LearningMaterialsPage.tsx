@@ -404,20 +404,22 @@ export function LearningMaterialsPage() {
   return (
     <div className="page-stack materials-page">
       <div className="page-heading">
-        <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>Learning materials</h1><p>Organize class resources by subject and topic, then share them securely with learners.</p></div>
+        <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>{role === 'student' ? 'My learning materials' : 'Learning materials'}</h1><p>{role === 'student'
+          ? 'Open or download resources your teachers have shared with your classes.'
+          : 'Organize class resources by subject and topic, then share them securely with learners.'}</p></div>
         {canUpload && <button className="button button-primary" onClick={() => { setError(''); setForm({ ...emptyForm, storage_connection_id: managedStorageAvailable ? '' : storageConnections[0]?.id ?? '' }); setShowUpload(true); }}><UploadCloud size={16} /> Upload material</button>}
       </div>
-      <div className="materials-storage-note"><span><FolderOpen size={17} /></span><p><strong>Private learning library</strong> Files are stored in Cloudflare R2; Supabase controls who can see each resource. Supported file size: up to 500 MB.</p></div>
+      {canUpload && <div className="materials-storage-note"><span><FolderOpen size={17} /></span><p><strong>Private learning library</strong> Files are stored in Cloudflare R2; Supabase controls who can see each resource. Supported file size: up to 500 MB.</p></div>}
       {notice && <p className="inline-success" role="status">{notice}</p>}
       {error && <ErrorState message={error} />}
       <section className="materials-content">
         <div className="materials-toolbar">
-          <label className="table-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, topic, subject, or class" aria-label="Search learning materials" /></label>
+          <label className="table-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={role === 'student' ? 'Search your resources' : 'Search title, topic, subject, or class'} aria-label="Search learning materials" /></label>
           <label className="materials-filter"><Filter size={14} /><select aria-label="Filter by class" value={classFilter} onChange={(event) => setClassFilter(event.target.value)}><option value="">All classes</option>{[...new Map(materials.map((material) => [material.class_id, material.school_class?.name ?? 'Class'])).entries()].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
           <label className="materials-filter"><BookOpen size={14} /><select aria-label="Filter by subject" value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)}><option value="">All subjects</option>{[...new Map(materials.filter((material) => material.subject_id).map((material) => [material.subject_id as string, material.subject?.name ?? 'Subject'])).entries()].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
           <span className="table-count">{filteredMaterials.length} resources</span>
         </div>
-        {loading ? <LoadingState label="Loading learning materials…" /> : filteredMaterials.length === 0 ? <div className="materials-empty"><span><FolderOpen size={22} /></span><strong>{query || classFilter || subjectFilter ? 'No matching resources' : 'No learning materials yet'}</strong><p>{canUpload ? 'Upload a resource and assign it to a class and subject to start your learning library.' : 'Published materials for your classes will appear here.'}</p></div> : (
+        {loading ? <LoadingState label={role === 'student' ? 'Loading your resources…' : 'Loading learning materials…'} /> : filteredMaterials.length === 0 ? <div className="materials-empty"><span><FolderOpen size={22} /></span><strong>{query || classFilter || subjectFilter ? 'No matching resources' : role === 'student' ? 'No materials shared yet' : 'No learning materials yet'}</strong><p>{canUpload ? 'Upload a resource and assign it to a class and subject to start your learning library.' : 'Published materials for your classes will appear here.'}</p></div> : (
           <div className="materials-grid">{filteredMaterials.map((material) => {
             const isVideo = material.mime_type?.startsWith('video/') ?? false;
             const editable = canManage(material);

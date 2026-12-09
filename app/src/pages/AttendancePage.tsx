@@ -1063,7 +1063,11 @@ export function AttendancePage() {
   return (
     <div className="page-stack attendance-page">
       <div className="page-heading">
-        <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>Attendance</h1><p>Record, review, and report attendance for your school community.</p></div>
+        <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>{role === 'student' ? 'My attendance' : 'Attendance'}</h1><p>{role === 'student'
+          ? 'Review your attendance history and ask the school to check a record if something looks wrong.'
+          : role === 'parent'
+            ? 'Review attendance for your linked children and contact the school about a possible mistake.'
+            : 'Record, review, and report attendance for your school community.'}</p></div>
         {canRecord && <span className="date-chip"><ClipboardCheck size={16} />{counts.present} present · {unmarkedCount} unmarked</span>}
       </div>
       <div className="attendance-tabs" role="tablist" aria-label="Attendance sections">

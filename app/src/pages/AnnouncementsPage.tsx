@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import { resolveTimeZone } from '../lib/timezone';
+import { StudentAnnouncementsPage } from './StudentAnnouncementsPage';
 
 type Audience = 'school' | 'class' | 'staff' | 'students' | 'parents';
 
@@ -62,6 +63,13 @@ function BuildingIcon({ className }: { className?: string }) {
 }
 
 export function AnnouncementsPage() {
+  const { activeMembership } = useAuth();
+  return activeMembership?.role === 'student'
+    ? <StudentAnnouncementsPage />
+    : <AnnouncementManagementPage />;
+}
+
+function AnnouncementManagementPage() {
   const { activeMembership, user } = useAuth();
   const schoolId = activeMembership?.school_id;
   const schoolTimeZone = resolveTimeZone(activeMembership?.school.timezone);
