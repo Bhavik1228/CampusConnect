@@ -9,6 +9,8 @@ Apply migrations in timestamp order, including:
 
 Deploy the `student-credential-setup` Edge Function and provide `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the Supabase function environment. The function is authorized with the signed-in administrator's JWT and also verifies an active `school_admin` membership.
 
+Deploy `student-temporary-password-change` as a separate Edge Function. It verifies the signed-in student's server-side temporary-password state and updates the password with the service role. The browser never asks for or sends the student's current password during the first-login change.
+
 ## Login identifiers
 
 Identifiers use:

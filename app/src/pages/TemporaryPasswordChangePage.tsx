@@ -30,14 +30,15 @@ export function TemporaryPasswordChangePage() {
     setSaving(true);
     setError('');
     try {
-      const client = requireSupabase();
-      const { error: updateError } = await client.auth.updateUser({ password });
-      if (updateError) throw updateError;
-      const { data, error: markError } = await client.rpc('mark_student_password_changed', {
-        target_school: activeMembership.school_id,
+      const { data, error: invokeError } = await requireSupabase().functions.invoke('student-temporary-password-change', {
+        body: {
+          schoolId: activeMembership.school_id,
+          newPassword: password,
+        },
       });
-      if (markError) throw markError;
-      if (!data) throw new Error('The password change could not be confirmed.');
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      if (!data?.changed) throw new Error('The password change could not be confirmed.');
       await refreshMemberships();
       navigate('/dashboard', { replace: true });
     } catch (changeError) {
