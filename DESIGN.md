@@ -177,6 +177,8 @@ The signed-in workspace is a two-part desktop layout: a sticky, white navigation
 
 The interface favors compact, repeatable spacing around 8px, 12px, 16px, and 20px, with larger 24px and 32px steps for separation. At smaller widths, multi-column dashboards and forms stack, headings and controls wrap, and navigation adapts to mobile. Responsive thresholds are page-family-specific; common observed cutoffs include 600px, 740px, 760px, and 850px rather than one universal breakpoint.
 
+Account access uses a light split layout on wide screens: a truthful school-workspace preview sits beside a focused sign-in or sign-up form. On narrow screens, the form becomes the focus in a single column. Login, account creation, password reset, and password recovery remain within the existing authentication flow.
+
 ## Elevation & Depth
 
 Depth is a restrained hybrid: thin borders and tonal surfaces do most of the structural work, while a low-opacity navy shadow separates reusable cards and floating menus from the canvas. The confirmed interface voice is discreet, with no heavy stacked elevation.

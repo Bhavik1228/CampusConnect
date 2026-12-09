@@ -106,6 +106,7 @@ export function StudentsPage() {
   const [success, setSuccess] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [provisionPrompt, setProvisionPrompt] = useState<StudentLoginPdfCredential[] | null>(null);
+  const [showProvisionPrompt, setShowProvisionPrompt] = useState(false);
   const [mergeCandidateId, setMergeCandidateId] = useState('');
   const [mergeReason, setMergeReason] = useState('');
   const [merging, setMerging] = useState(false);
@@ -463,8 +464,12 @@ export function StudentsPage() {
             body: { schoolId, mode: 'provision', studentIds: [saved.student_id] },
           });
           if (!provisionResult.error && provisionResult.data?.created?.length) {
-            const credentials = provisionResult.data.created as StudentLoginPdfCredential[];
+            const classId = String(data.get('class_id') ?? '');
+            const className = classes.find((schoolClass) => schoolClass.id === classId)?.name ?? null;
+            const credentials = (provisionResult.data.created as StudentLoginPdfCredential[])
+              .map((credential) => ({ ...credential, className }));
             setProvisionPrompt(credentials);
+            setShowProvisionPrompt(true);
             setSuccess(`Student added with ID ${saved.student_number}. A Student Portal account was created securely.`);
           } else if (provisionResult.data?.error) {
             setSuccess(`Student added with ID ${saved.student_number}. Portal access is not set up: ${provisionResult.data.error}`);
@@ -591,10 +596,67 @@ export function StudentsPage() {
     }
   }
 
+  async function downloadCredentialPdf(credential: StudentLoginPdfCredential, alreadyConfirmed = false) {
+    if (!canManage || !schoolId || !user) {
+      setError('Only a school administrator can generate student login PDFs.');
+      return;
+    }
+    if (new Date(credential.expiresAt).getTime() <= Date.now()) {
+      setError('The temporary-password handover window has expired. Reset the student password to issue a new login document.');
+      return;
+    }
+    if (!alreadyConfirmed && !window.confirm('This PDF contains a temporary password. Store and share it securely. Continue?')) return;
+    setError('');
+    try {
+      const { data: school, error: schoolError } = await requireSupabase().from('schools')
+        .select('name,contact_email,contact_phone,primary_color,logo_path,timezone')
+        .eq('id', schoolId)
+        .single();
+      if (schoolError) throw schoolError;
+      const output = await createStudentLoginPdf(credential, {
+        name: school.name,
+        contactEmail: school.contact_email,
+        contactPhone: school.contact_phone,
+        primaryColor: school.primary_color,
+        logoUrl: school.logo_path,
+        timezone: school.timezone,
+      }, `${window.location.origin}/login`);
+      output.doc.save(output.filename);
+      const { error: auditError } = await requireSupabase().from('student_account_audit').insert({
+        school_id: schoolId,
+        student_id: credential.studentId,
+        actor_id: user.id,
+        action: 'pdf_generated',
+        outcome: 'success',
+        detail: 'An authorized administrator generated a student login-information PDF.',
+      });
+      if (auditError) throw auditError;
+    } catch (downloadError) {
+      setError(downloadError instanceof Error ? downloadError.message : 'The student login PDF could not be generated.');
+    }
+  }
+
   function openForm() {
     setFormError('');
     setShowForm(true);
   }
+
+  useEffect(() => {
+    if (!provisionPrompt?.length) return;
+    const expiresAt = Math.min(...provisionPrompt.map((credential) => new Date(credential.expiresAt).getTime()));
+    const timeout = window.setTimeout(() => {
+      setProvisionPrompt((current) => {
+        const available = current?.filter((credential) => new Date(credential.expiresAt).getTime() > Date.now()) ?? [];
+        return available.length ? available : null;
+      });
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [provisionPrompt]);
+
+  useEffect(() => {
+    setProvisionPrompt(null);
+    setShowProvisionPrompt(false);
+  }, [schoolId]);
 
   return (
     <div className="page-stack">
@@ -619,6 +681,15 @@ export function StudentsPage() {
       {canManage && <StudentProfileCorrectionRequestsPanel />}
       {success && <p className="inline-success" role="status">{success}</p>}
       {error && <ErrorState message={error} />}
+      {provisionPrompt?.length ? <section className="content-card">
+        <div className="section-heading"><div><span className="eyebrow">Temporary handover</span><h2>Login documents ready</h2></div></div>
+        <p>These temporary credentials are available only until their expiry time. Generate one PDF for each student and share it privately.</p>
+        <div className="action-row">{provisionPrompt.filter((credential) => new Date(credential.expiresAt).getTime() > Date.now()).map((credential) => (
+          <button key={credential.studentId} type="button" className="button button-quiet" onClick={() => void downloadCredentialPdf(credential)}>
+            <FileText size={15} />Download PDF for {credential.name}
+          </button>
+        ))}</div>
+      </section> : null}
       <div className="student-manager-layout">
         <section className="content-card student-list-card">
           <div className="student-search-tools">
@@ -746,34 +817,20 @@ export function StudentsPage() {
             </div>}
         </section>
       </div>
-      {provisionPrompt && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProvisionPrompt(null); }}>
+      {showProvisionPrompt && provisionPrompt && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowProvisionPrompt(false); }}>
         <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="student-portal-prompt-title">
           <div className="modal-heading"><div><span className="eyebrow">Sensitive handover</span><h2 id="student-portal-prompt-title">Generate login-information PDF?</h2></div></div>
           <p>The Student Portal account was created. The PDF contains a temporary password; download and share it privately.</p>
           <div className="action-row">
             <button className="button button-primary" type="button" onClick={() => {
-              provisionPrompt.forEach((credential) => {
-                if (new Date(credential.expiresAt).getTime() <= Date.now()) return;
-                const pdf = createStudentLoginPdf(credential, {
-                  name: activeMembership?.school.name ?? 'School',
-                  contactEmail: activeMembership?.school.contact_email,
-                  contactPhone: activeMembership?.school.contact_phone,
-                  address: activeMembership?.school.address,
-                  website: activeMembership?.school.website,
-                }, `${window.location.origin}/login`);
-                pdf.doc.save(pdf.filename);
-                if (schoolId) void requireSupabase().from('student_account_audit').insert({
-                  school_id: schoolId,
-                  student_id: credential.studentId,
-                  actor_id: user?.id,
-                  action: 'pdf_generated',
-                  outcome: 'success',
-                  detail: 'An authorized administrator generated a student login-information PDF.',
-                });
-              });
-              setProvisionPrompt(null);
-            }}>Generate PDF</button>
-            <button className="button button-quiet" type="button" onClick={() => setProvisionPrompt(null)}>Not now</button>
+              void (async () => {
+                for (const credential of provisionPrompt) {
+                  await downloadCredentialPdf(credential, true);
+                }
+                setShowProvisionPrompt(false);
+              })();
+            }}><FileText size={15} />Generate individual PDFs</button>
+            <button className="button button-quiet" type="button" onClick={() => setShowProvisionPrompt(false)}>Not now</button>
           </div>
         </section>
       </div>}

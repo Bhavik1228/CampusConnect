@@ -3,13 +3,14 @@ import { Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/Feedback';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
-import { createStudentLoginBundle, createStudentLoginPdf, type StudentLoginPdfCredential } from '../lib/student-login-pdf';
+import { createStudentLoginPdf, type StudentLoginPdfCredential } from '../lib/student-login-pdf';
 
 type PreviewRow = {
   studentId: string;
   studentNumber: string;
   name: string;
   loginIdentifier: string;
+  className?: string | null;
   status: 'create' | 'skip' | 'missing' | 'collision';
 };
 type Summary = {
@@ -38,6 +39,9 @@ export function StudentCredentialSetupPage() {
     address: null as string | null,
     website: null as string | null,
     primaryColor: null as string | null,
+    logoUrl: null as string | null,
+    timezone: null as string | null,
+    portalFeatures: [] as string[],
   });
 
   const loadPreview = useCallback(async () => {
@@ -46,15 +50,18 @@ export function StudentCredentialSetupPage() {
     setError('');
     try {
       const client = requireSupabase();
-      const [schoolResult, setupResult] = await Promise.all([
-        client.from('schools').select('name,contact_email,contact_phone,address,website,primary_color')
+      const [schoolResult, setupResult, moduleResult] = await Promise.all([
+        client.from('schools').select('name,contact_email,contact_phone,address,website,primary_color,logo_path,timezone')
           .eq('id', schoolId).maybeSingle(),
         client.from('student_credential_setup')
           .select('login_domain,temporary_password_expiry_hours')
           .eq('school_id', schoolId).maybeSingle(),
+        client.from('school_module_settings').select('module_timetable,module_announcements,module_assignments,module_learning,module_attendance,module_assessment_results,module_library,module_events,module_calendar')
+          .eq('school_id', schoolId).maybeSingle(),
       ]);
       if (schoolResult.error) throw schoolResult.error;
       if (setupResult.error && setupResult.error.code !== 'PGRST116') throw setupResult.error;
+      if (moduleResult.error) throw moduleResult.error;
       if (schoolResult.data) setSchoolBrand({
         name: schoolResult.data.name,
         contactEmail: schoolResult.data.contact_email,
@@ -62,6 +69,19 @@ export function StudentCredentialSetupPage() {
         address: schoolResult.data.address,
         website: schoolResult.data.website,
         primaryColor: schoolResult.data.primary_color,
+        logoUrl: schoolResult.data.logo_path,
+        timezone: schoolResult.data.timezone,
+        portalFeatures: [
+          moduleResult.data?.module_timetable !== false ? 'Your timetable' : null,
+          moduleResult.data?.module_announcements !== false ? 'School announcements' : null,
+          moduleResult.data?.module_assignments !== false ? 'Assignments' : null,
+          moduleResult.data?.module_learning !== false ? 'Learning materials' : null,
+          moduleResult.data?.module_attendance !== false ? 'Attendance' : null,
+          moduleResult.data?.module_assessment_results !== false ? 'Published results' : null,
+          moduleResult.data?.module_library ? 'Library catalogue and your loans' : null,
+          moduleResult.data?.module_events !== false || moduleResult.data?.module_calendar !== false ? 'School events and calendar dates' : null,
+          'Positive recognition shared by your school',
+        ].filter((feature): feature is string => Boolean(feature)),
       });
       const configuredDomain = setupResult.data?.login_domain ?? '';
       setLoginDomain(configuredDomain);
@@ -76,7 +96,22 @@ export function StudentCredentialSetupPage() {
       });
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
-      setPreview((data.preview ?? []) as PreviewRow[]);
+      const rows = (data.preview ?? []) as PreviewRow[];
+      const studentIds = rows.map((row) => row.studentId);
+      if (studentIds.length) {
+        const { data: classData, error: classError } = await client.from('students')
+          .select('id,school_classes(name)')
+          .eq('school_id', schoolId)
+          .in('id', studentIds);
+        if (classError) throw classError;
+        const classNames = new Map((classData ?? []).map((row) => {
+          const relation = row.school_classes as { name: string } | { name: string }[] | null;
+          return [row.id, Array.isArray(relation) ? relation[0]?.name ?? null : relation?.name ?? null] as const;
+        }));
+        setPreview(rows.map((row) => ({ ...row, className: classNames.get(row.studentId) ?? null })));
+      } else {
+        setPreview(rows);
+      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Could not preview student account setup.');
     } finally {
@@ -85,6 +120,22 @@ export function StudentCredentialSetupPage() {
   }, [schoolId]);
 
   useEffect(() => { void loadPreview(); }, [loadPreview]);
+
+  useEffect(() => {
+    setSummary(null);
+    setShowPdfPrompt(false);
+  }, [schoolId]);
+
+  useEffect(() => {
+    if (!summary?.created.length) return;
+    const expiresAt = Math.min(...summary.created.map((credential) => new Date(credential.expiresAt).getTime()));
+    const timeout = window.setTimeout(() => {
+      setSummary((current) => current
+        ? { ...current, created: current.created.filter((credential) => new Date(credential.expiresAt).getTime() > Date.now()) }
+        : null);
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [summary]);
 
   async function provision(reset = false, studentIds?: string[]) {
     if (!schoolId || !loginDomain) return;
@@ -104,8 +155,12 @@ export function StudentCredentialSetupPage() {
       });
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
+      const classNames = new Map(preview.map((row) => [row.studentId, row.className]));
       const result: Summary = {
-        created: (data.created ?? []) as StudentLoginPdfCredential[],
+        created: ((data.created ?? []) as StudentLoginPdfCredential[]).map((credential) => ({
+          ...credential,
+          className: classNames.get(credential.studentId) ?? null,
+        })),
         skipped: (data.skipped ?? []) as string[],
         failed: (data.failed ?? []) as Summary['failed'],
       };
@@ -124,32 +179,30 @@ export function StudentCredentialSetupPage() {
     return `${window.location.origin}/login`;
   }
 
-  function downloadPdf(credential: StudentLoginPdfCredential) {
+  async function downloadPdf(credential: StudentLoginPdfCredential, alreadyConfirmed = false) {
     if (new Date(credential.expiresAt).getTime() <= Date.now()) {
       setError('The temporary-password handover window for this credential has expired. Use Reset password to create a new credential.');
       return;
     }
-    const output = createStudentLoginPdf(credential, schoolBrand, signInUrl());
-    output.doc.save(output.filename);
-    void requireSupabase().from('student_account_audit').insert({
-      school_id: schoolId,
-      student_id: credential.studentId,
-      actor_id: user?.id ?? null,
-      action: 'pdf_generated',
-      outcome: 'success',
-      detail: 'An authorized administrator generated a student login-information PDF.',
-    });
-  }
-
-  function downloadBundle() {
-    if (!summary?.created.length) return;
-    const available = summary.created.filter((credential) => new Date(credential.expiresAt).getTime() > Date.now());
-    if (!available.length) {
-      setError('The temporary-password handover window has expired. Reset passwords before generating PDFs.');
+    if (!alreadyConfirmed && !window.confirm('This PDF contains a temporary password. Store and share it securely. Continue?')) {
       return;
     }
-    const output = createStudentLoginBundle(available, schoolBrand, signInUrl());
-    output.doc.save(output.filename);
+    setError('');
+    try {
+      const output = await createStudentLoginPdf(credential, schoolBrand, signInUrl());
+      output.doc.save(output.filename);
+      const { error: auditError } = await requireSupabase().from('student_account_audit').insert({
+        school_id: schoolId,
+        student_id: credential.studentId,
+        actor_id: user?.id ?? null,
+        action: 'pdf_generated',
+        outcome: 'success',
+        detail: 'An authorized administrator generated a student login-information PDF.',
+      });
+      if (auditError) throw auditError;
+    } catch (downloadError) {
+      setError(downloadError instanceof Error ? downloadError.message : 'The student login PDF could not be generated.');
+    }
   }
 
   async function resetStudent(studentId: string) {
@@ -190,7 +243,7 @@ export function StudentCredentialSetupPage() {
         {preview.length ? <div className="table-scroll"><table>
           <thead><tr><th>Student</th><th>Student ID</th><th>Proposed login identifier</th><th>Result</th></tr></thead>
           <tbody>{preview.map((row) => <tr key={row.studentId}>
-            <td>{row.name}</td><td>{row.studentNumber || 'Missing'}</td>
+            <td>{row.name}{row.className && <small>{row.className}</small>}</td><td>{row.studentNumber || 'Missing'}</td>
             <td><code>{row.loginIdentifier || 'Not available'}</code></td>
             <td>
               <span className={`attendance-state-chip state-${row.status}`}>{row.status}</span>
@@ -222,8 +275,7 @@ export function StudentCredentialSetupPage() {
           {summary.skipped.length > 0 && <p>{summary.skipped.length} existing account(s) skipped.</p>}
           {summary.failed.length > 0 && <div>{summary.failed.map((failure) => <p key={failure.studentId}><strong>{failure.name}:</strong> {failure.error}</p>)}</div>}
           {summary.created.length > 0 && <div className="action-row">
-            {summary.created.map((credential) => <button key={credential.studentId} type="button" className="button button-quiet" onClick={() => downloadPdf(credential)}><Download size={15} />{credential.name}</button>)}
-            {summary.created.length > 1 && <button type="button" className="button button-primary" onClick={downloadBundle}><Download size={15} />Download bundle</button>}
+            {summary.created.map((credential) => <button key={credential.studentId} type="button" className="button button-quiet" onClick={() => void downloadPdf(credential)}><Download size={15} />PDF for {credential.name}</button>)}
           </div>}
         </section>
       )}
@@ -234,7 +286,12 @@ export function StudentCredentialSetupPage() {
         <div className="modal-heading"><div><span className="eyebrow">Sensitive handover</span><h2 id="pdf-prompt-title">Would you like to generate login-information PDFs?</h2></div></div>
         <p>Each PDF contains a temporary password. Download and share it privately with the appropriate student or guardian.</p>
         <div className="action-row">
-          <button className="button button-primary" type="button" onClick={() => { summary.created.forEach((credential) => downloadPdf(credential)); if (summary.created.length > 1) downloadBundle(); setShowPdfPrompt(false); }}><Download size={15} />Generate PDFs</button>
+          <button className="button button-primary" type="button" onClick={() => {
+            void (async () => {
+              for (const credential of summary.created) await downloadPdf(credential, true);
+              setShowPdfPrompt(false);
+            })();
+          }}><Download size={15} />Generate individual PDFs</button>
           <button className="button button-quiet" type="button" onClick={() => setShowPdfPrompt(false)}>Not now</button>
         </div>
       </section>

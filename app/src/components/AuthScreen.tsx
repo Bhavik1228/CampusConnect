@@ -1,12 +1,18 @@
 ﻿import { useState, type FormEvent } from 'react';
-import { ArrowRight, BookOpenCheck, Building2, Eye, EyeOff } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import {
+  ArrowRight, BookOpenCheck, Building2, CalendarDays, Eye, EyeOff,
+  GraduationCap, ShieldCheck, UsersRound,
+} from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePlatformBranding } from '../contexts/PlatformBrandingContext';
 import { getAuthErrorMessage } from '../lib/auth-errors';
 import { requireSupabase } from '../lib/supabase';
+import './AuthScreen.css';
 
 export function AuthScreen() {
   const { signIn, signUp, recoveryMode, finishPasswordRecovery } = useAuth();
+  const { platformName, logoUrl } = usePlatformBranding();
   const location = useLocation();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
@@ -75,38 +81,173 @@ export function AuthScreen() {
   }
 
   return (
-    <main className="auth-layout">
-        <section className="auth-aside">
-          <div className="brand brand-light"><span className="brand-mark"><BookOpenCheck size={20} /></span><span>Campus Connect</span></div>
-          <div className="auth-aside-copy">
-            <h1>Welcome to your school workspace.</h1>
-            <p>Manage people, classes, attendance, and learning from a workspace organized for your school community.</p>
-            <div className="auth-aside-note"><Building2 size={18} />Secure, school-scoped access for every role.</div>
+    <main className="cc-auth">
+      <aside className="cc-auth__intro">
+        <Link className="cc-auth__brand" to="/" aria-label={`${platformName} home`}>
+          <span className="cc-auth__brand-mark">
+            {logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={20} />}
+          </span>
+          <span>{platformName}</span>
+        </Link>
+
+        <div className="cc-auth__story">
+          <p className="cc-auth__eyebrow"><span />Free to use · Built for schools</p>
+          <h1>Bring your school’s everyday work into focus.</h1>
+          <p className="cc-auth__story-copy">
+            Set up people, classes and attendance in one workspace, with access shaped around each school role.
+          </p>
+
+          <div className="cc-auth__workspace" data-ui="school-workspace">
+            <div className="cc-auth__workspace-top">
+              <span className="cc-auth__workspace-mark"><BookOpenCheck size={16} /></span>
+              <span>{platformName}</span>
+              <span className="cc-auth__workspace-context">School workspace</span>
+            </div>
+            <div className="cc-auth__workspace-body">
+              <div className="cc-auth__workspace-heading">
+                <span>Everyday essentials</span>
+                <strong>A clear view of school work</strong>
+              </div>
+              <div className="cc-auth__feature-list">
+                <div><GraduationCap size={17} /><span>Student records</span></div>
+                <div><UsersRound size={17} /><span>Staff and teachers</span></div>
+                <div><CalendarDays size={17} /><span>Classes and attendance</span></div>
+              </div>
+              <div className="cc-auth__access-note">
+                <ShieldCheck size={17} />
+                <span>School access follows each person’s role.</span>
+              </div>
+            </div>
           </div>
-          <span className="auth-footer-note">Your school data stays within your authorized workspace.</span>
-        </section>
-      <section className="auth-panel">
-        <form className="auth-card" onSubmit={submit}>
-          <div className="mobile-brand brand"><span className="brand-mark"><BookOpenCheck size={20} /></span><span>Campus Connect</span></div>
-          <div className="auth-heading">
-            <span className="eyebrow">{recoveryMode ? 'Account recovery' : mode === 'login' ? 'Welcome back' : 'Get started'}</span>
-            <h2>{recoveryMode ? 'Choose a new password' : mode === 'login' ? 'Sign in to your workspace' : 'Create your account'}</h2>
-            <p>{recoveryMode ? 'Use a new password to secure your account.' : mode === 'login' ? "Sign in to access your school's classes, records, learning and updates." : 'Create your account, then set up your school workspace.'}</p>
+        </div>
+
+        <p className="cc-auth__footnote">
+          <Building2 size={15} />
+          <span>One school workspace, organized around the people who use it.</span>
+        </p>
+      </aside>
+
+      <section className="cc-auth__stage" aria-label="Account access">
+        <div className="cc-auth__mobile-brand">
+          <span className="cc-auth__brand-mark">
+            {logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={20} />}
+          </span>
+          <span>{platformName}</span>
+        </div>
+
+        <form className="cc-auth__form" onSubmit={submit}>
+          <div className="cc-auth__form-heading">
+            <p className="cc-auth__eyebrow">
+              <span />
+              {recoveryMode ? 'Account recovery' : mode === 'login' ? 'Welcome back' : 'Start here'}
+            </p>
+            <h2>
+              {recoveryMode
+                ? 'Choose a new password'
+                : mode === 'login'
+                  ? 'Sign in to your workspace'
+                  : 'Create your account'}
+            </h2>
+            <p>
+              {recoveryMode
+                ? 'Choose a new password to secure your account.'
+                : mode === 'login'
+                  ? 'Pick up where your school left off.'
+                  : 'Create your account, then set up your school workspace.'}
+            </p>
           </div>
-          {!recoveryMode && mode === 'signup' && <label className="field"><span>Full name</span><input autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" /></label>}
-          {!recoveryMode && <label className="field"><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@school.edu" /></label>}
-          <label className="field">
+
+          {!recoveryMode && mode === 'signup' && (
+            <label className="cc-auth__field">
+              <span>Full name</span>
+              <input
+                autoComplete="name"
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Your name"
+              />
+            </label>
+          )}
+
+          {!recoveryMode && (
+            <label className="cc-auth__field">
+              <span>Email address</span>
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@school.edu"
+              />
+            </label>
+          )}
+
+          <label className="cc-auth__field">
             <span>Password</span>
-            <span className="password-wrap">
-              <input type={showPassword ? 'text' : 'password'} autoComplete={mode === 'login' && !recoveryMode ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" />
-              <button className="icon-button password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+            <span className="cc-auth__password">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'login' && !recoveryMode ? 'current-password' : 'new-password'}
+                minLength={8}
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="At least 8 characters"
+              />
+              <button
+                className="cc-auth__password-toggle"
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
             </span>
           </label>
-          {!recoveryMode && mode === 'login' && <button className="text-button forgot-button" type="button" onClick={() => void resetPassword()} disabled={busy}>Forgot password?</button>}
-          {error && <p className="form-error" role="alert">{error}</p>}
-          {message && <p className="form-success" role="status">{message}</p>}
-          <button className="button button-primary full-width" disabled={busy} type="submit">{busy ? 'Please wait…' : recoveryMode ? 'Update password' : mode === 'login' ? 'Sign in' : 'Create account'}{!busy && <ArrowRight size={17} />}</button>
-          {!recoveryMode && <p className="auth-switch">{mode === 'login' ? 'New to Campus Connect?' : 'Already have an account?'} <button className="text-button" type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setMessage(''); }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>}
+
+          {!recoveryMode && mode === 'login' && (
+            <button
+              className="cc-auth__text-button cc-auth__forgot"
+              type="button"
+              onClick={() => void resetPassword()}
+              disabled={busy}
+            >
+              Forgot password?
+            </button>
+          )}
+
+          {error && <p className="cc-auth__feedback cc-auth__feedback--error" role="alert">{error}</p>}
+          {message && <p className="cc-auth__feedback cc-auth__feedback--success" role="status">{message}</p>}
+
+          <button className="cc-auth__submit" disabled={busy} type="submit">
+            {busy
+              ? 'Please wait…'
+              : recoveryMode
+                ? 'Update password'
+                : mode === 'login'
+                  ? 'Sign in'
+                  : 'Create account'}
+            {!busy && <ArrowRight size={17} />}
+          </button>
+
+          {!recoveryMode && (
+            <p className="cc-auth__switch">
+              {mode === 'login' ? 'New to Campus Connect?' : 'Already have an account?'}
+              <button
+                className="cc-auth__text-button"
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'login' ? 'signup' : 'login');
+                  setError('');
+                  setMessage('');
+                }}
+              >
+                {mode === 'login' ? 'Create an account' : 'Sign in'}
+              </button>
+            </p>
+          )}
         </form>
       </section>
     </main>
