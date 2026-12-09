@@ -3,13 +3,15 @@ import { Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/Feedback';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
-import { createStudentLoginPdf, type StudentLoginPdfCredential } from '../lib/student-login-pdf';
+import type { StudentLoginPdfCredential } from '../lib/student-login-pdf';
+import { archiveStudentLoginPdf, archiveStudentLoginPdfs, downloadArchivedStudentLoginPdf } from '../lib/student-login-pdf-archive';
 
 type PreviewRow = {
   studentId: string;
   studentNumber: string;
   name: string;
   loginIdentifier: string;
+  hasLoginPdf: boolean;
   className?: string | null;
   status: 'create' | 'skip' | 'missing' | 'collision';
 };
@@ -20,7 +22,7 @@ type Summary = {
 };
 
 export function StudentCredentialSetupPage() {
-  const { activeMembership, user } = useAuth();
+  const { activeMembership } = useAuth();
   const schoolId = activeMembership?.school_id;
   const isAdmin = activeMembership?.role === 'school_admin';
   const [preview, setPreview] = useState<PreviewRow[]>([]);
@@ -164,10 +166,14 @@ export function StudentCredentialSetupPage() {
         skipped: (data.skipped ?? []) as string[],
         failed: (data.failed ?? []) as Summary['failed'],
       };
-      setSummary(result);
-      setNotice(`${result.created.length} account(s) created or reset, ${result.skipped.length} skipped, ${result.failed.length} failed.`);
-      if (result.created.length) setShowPdfPrompt(true);
+      const archiveFailures = await archiveStudentLoginPdfs(schoolId, result.created, schoolBrand, signInUrl());
       await loadPreview();
+      setSummary(result);
+      setNotice(`${result.created.length} account(s) created or reset, ${result.skipped.length} skipped, ${result.failed.length} failed. Encrypted login PDFs are archived for later download.`);
+      if (archiveFailures.length) {
+        setError(`Account setup succeeded, but PDF archiving failed for ${archiveFailures.map((failure) => failure.name).join(', ')}. Download or retry while the temporary credentials are still available.`);
+      }
+      if (result.created.length) setShowPdfPrompt(true);
     } catch (provisionError) {
       setError(provisionError instanceof Error ? provisionError.message : 'Student account setup could not be completed.');
     } finally {
@@ -180,28 +186,28 @@ export function StudentCredentialSetupPage() {
   }
 
   async function downloadPdf(credential: StudentLoginPdfCredential, alreadyConfirmed = false) {
-    if (new Date(credential.expiresAt).getTime() <= Date.now()) {
-      setError('The temporary-password handover window for this credential has expired. Use Reset password to create a new credential.');
-      return;
-    }
-    if (!alreadyConfirmed && !window.confirm('This PDF contains a temporary password. Store and share it securely. Continue?')) {
+    if (!alreadyConfirmed && !window.confirm('This PDF contains a temporary password, which may be expired. Store and share it securely. Continue?')) {
       return;
     }
     setError('');
     try {
-      const output = await createStudentLoginPdf(credential, schoolBrand, signInUrl());
-      output.doc.save(output.filename);
-      const { error: auditError } = await requireSupabase().from('student_account_audit').insert({
-        school_id: schoolId,
-        student_id: credential.studentId,
-        actor_id: user?.id ?? null,
-        action: 'pdf_generated',
-        outcome: 'success',
-        detail: 'An authorized administrator generated a student login-information PDF.',
-      });
-      if (auditError) throw auditError;
+      if (!schoolId) throw new Error('Choose a school before downloading student login PDFs.');
+      const alreadyArchived = preview.some((row) => row.studentId === credential.studentId && row.hasLoginPdf);
+      if (!alreadyArchived) await archiveStudentLoginPdf(schoolId, credential, schoolBrand, signInUrl());
+      await downloadArchivedStudentLoginPdf(schoolId, credential.studentId);
+      await loadPreview();
     } catch (downloadError) {
       setError(downloadError instanceof Error ? downloadError.message : 'The student login PDF could not be generated.');
+    }
+  }
+
+  async function downloadArchivedPdf(studentId: string) {
+    if (!schoolId || !window.confirm('This archived PDF contains a temporary password that may no longer work. Continue with the download?')) return;
+    setError('');
+    try {
+      await downloadArchivedStudentLoginPdf(schoolId, studentId);
+    } catch (downloadError) {
+      setError(downloadError instanceof Error ? downloadError.message : 'The archived student login PDF could not be downloaded.');
     }
   }
 
@@ -247,6 +253,7 @@ export function StudentCredentialSetupPage() {
             <td><code>{row.loginIdentifier || 'Not available'}</code></td>
             <td>
               <span className={`attendance-state-chip state-${row.status}`}>{row.status}</span>
+              {row.hasLoginPdf && <button className="button button-quiet" type="button" onClick={() => void downloadArchivedPdf(row.studentId)} disabled={working}><Download size={15} />Download login PDF</button>}
               {row.status === 'skip' && <button className="button button-quiet" type="button" onClick={() => void resetStudent(row.studentId)} disabled={working}>Reset password</button>}
             </td>
           </tr>)}</tbody>
@@ -271,7 +278,7 @@ export function StudentCredentialSetupPage() {
       {summary && (
         <section className="content-card">
           <div className="section-heading"><div><span className="eyebrow">Summary</span><h2>Provisioning result</h2></div></div>
-          {summary.created.length > 0 && <p>{summary.created.length} account(s) created with temporary credentials.</p>}
+          {summary.created.length > 0 && <p>{summary.created.length} account(s) created with temporary credentials. Encrypted PDF copies remain available to authorized administrators after the passwords expire.</p>}
           {summary.skipped.length > 0 && <p>{summary.skipped.length} existing account(s) skipped.</p>}
           {summary.failed.length > 0 && <div>{summary.failed.map((failure) => <p key={failure.studentId}><strong>{failure.name}:</strong> {failure.error}</p>)}</div>}
           {summary.created.length > 0 && <div className="action-row">
@@ -283,15 +290,15 @@ export function StudentCredentialSetupPage() {
 
     {showPdfPrompt && summary?.created.length ? <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowPdfPrompt(false); }}>
       <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="pdf-prompt-title">
-        <div className="modal-heading"><div><span className="eyebrow">Sensitive handover</span><h2 id="pdf-prompt-title">Would you like to generate login-information PDFs?</h2></div></div>
-        <p>Each PDF contains a temporary password. Download and share it privately with the appropriate student or guardian.</p>
+        <div className="modal-heading"><div><span className="eyebrow">Sensitive handover</span><h2 id="pdf-prompt-title">Would you like to download the login-information PDFs now?</h2></div></div>
+        <p>Each PDF contains a temporary password. An encrypted copy is archived for authorized downloads later, including after expiry; an expired password will no longer sign in.</p>
         <div className="action-row">
           <button className="button button-primary" type="button" onClick={() => {
             void (async () => {
               for (const credential of summary.created) await downloadPdf(credential, true);
               setShowPdfPrompt(false);
             })();
-          }}><Download size={15} />Generate individual PDFs</button>
+          }}><Download size={15} />Download individual PDFs</button>
           <button className="button button-quiet" type="button" onClick={() => setShowPdfPrompt(false)}>Not now</button>
         </div>
       </section>

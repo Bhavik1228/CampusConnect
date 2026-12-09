@@ -13,6 +13,8 @@ type RequestBody = {
   studentIds?: unknown;
   loginDomain?: unknown;
   expiryHours?: unknown;
+  studentId?: unknown;
+  pdfBase64?: unknown;
 };
 
 type PreviewRow = {
@@ -20,14 +22,59 @@ type PreviewRow = {
   studentNumber: string;
   name: string;
   loginIdentifier: string;
+  hasLoginPdf: boolean;
   status: 'create' | 'skip' | 'missing' | 'collision';
 };
+
+const LOGIN_PDF_BUCKET = 'student-login-pdfs';
 
 function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, private' },
   });
+}
+
+function encodeBase64(bytes: Uint8Array) {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function decodeBase64(value: string) {
+  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+}
+
+async function loginPdfEncryptionKey() {
+  const secret = Deno.env.get('STUDENT_LOGIN_PDF_ENCRYPTION_KEY');
+  if (!secret || secret.length < 32) {
+    throw new Error('Configure STUDENT_LOGIN_PDF_ENCRYPTION_KEY in Supabase secrets to enable secure login PDF archives.');
+  }
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
+  return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+async function encryptLoginPdf(pdf: Uint8Array, schoolId: string, studentId: string) {
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({
+    name: 'AES-GCM',
+    iv: nonce,
+    additionalData: new TextEncoder().encode(`${schoolId}:${studentId}`),
+  }, await loginPdfEncryptionKey(), pdf);
+  return { nonce: encodeBase64(nonce), ciphertext: new Uint8Array(ciphertext) };
+}
+
+async function decryptLoginPdf(ciphertext: Uint8Array, nonce: string, schoolId: string, studentId: string) {
+  return new Uint8Array(await crypto.subtle.decrypt({
+    name: 'AES-GCM',
+    iv: decodeBase64(nonce),
+    additionalData: new TextEncoder().encode(`${schoolId}:${studentId}`),
+  }, await loginPdfEncryptionKey(), ciphertext));
+}
+
+function safeFilename(value: string) {
+  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'student';
 }
 
 Deno.serve(async (request: Request) => {
@@ -60,7 +107,7 @@ Deno.serve(async (request: Request) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) {
       return respond(400, { error: 'Choose a valid school.' });
     }
-    if (!['preview', 'provision', 'reset'].includes(mode)) {
+    if (!['preview', 'provision', 'reset', 'archive_pdf', 'download_pdf'].includes(mode)) {
       return respond(400, { error: 'Choose a supported student account setup operation.' });
     }
 
@@ -76,6 +123,109 @@ Deno.serve(async (request: Request) => {
       .maybeSingle();
     if (membershipError) throw membershipError;
     if (!adminMembership) return respond(403, { error: 'Only a school administrator can set up student accounts.' });
+
+    if (mode === 'provision' || mode === 'reset') await loginPdfEncryptionKey();
+
+    if (mode === 'archive_pdf' || mode === 'download_pdf') {
+      const studentId = typeof payload.studentId === 'string' ? payload.studentId.trim() : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(studentId)) {
+        return respond(400, { error: 'Choose a valid student.' });
+      }
+
+      const { data: credential, error: credentialError } = await adminClient
+        .from('student_credentials')
+        .select('login_pdf_storage_path,login_pdf_nonce')
+        .eq('school_id', schoolId)
+        .eq('student_id', studentId)
+        .maybeSingle();
+      if (credentialError) throw credentialError;
+      if (!credential) return respond(404, { error: 'No student portal credential was found for this school.' });
+
+      if (mode === 'archive_pdf') {
+        if (typeof payload.pdfBase64 !== 'string' || payload.pdfBase64.length > 7_000_000) {
+          return respond(400, { error: 'The login PDF is missing or exceeds the archive size limit.' });
+        }
+        let pdf: Uint8Array;
+        try {
+          pdf = decodeBase64(payload.pdfBase64);
+        } catch {
+          return respond(400, { error: 'The login PDF archive data is invalid.' });
+        }
+        if (pdf.length < 5 || pdf.length > 5 * 1024 * 1024 - 16 || new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-') {
+          return respond(400, { error: 'The login PDF is invalid or exceeds the archive size limit.' });
+        }
+
+        const encrypted = await encryptLoginPdf(pdf, schoolId, studentId);
+        const storagePath = `${schoolId}/${studentId}/${crypto.randomUUID()}.enc`;
+        const { error: uploadError } = await adminClient.storage.from(LOGIN_PDF_BUCKET)
+          .upload(storagePath, encrypted.ciphertext, { contentType: 'application/octet-stream', upsert: false });
+        if (uploadError) throw uploadError;
+
+        const { error: updateError } = await adminClient.from('student_credentials')
+          .update({
+            login_pdf_storage_path: storagePath,
+            login_pdf_nonce: encrypted.nonce,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('school_id', schoolId)
+          .eq('student_id', studentId);
+        if (updateError) {
+          const { error: cleanupError } = await adminClient.storage.from(LOGIN_PDF_BUCKET).remove([storagePath]);
+          if (cleanupError) console.error('Could not remove an unreferenced encrypted student login PDF archive.', cleanupError);
+          throw updateError;
+        }
+        if (credential.login_pdf_storage_path) {
+          const { error: previousArchiveError } = await adminClient.storage.from(LOGIN_PDF_BUCKET)
+            .remove([credential.login_pdf_storage_path]);
+          if (previousArchiveError) console.error('Could not remove a replaced encrypted student login PDF archive.', previousArchiveError);
+        }
+
+        const { error: auditError } = await adminClient.from('student_account_audit').insert({
+          school_id: schoolId,
+          student_id: studentId,
+          actor_id: user.id,
+          action: 'pdf_generated',
+          outcome: 'success',
+          detail: 'An authorized administrator created an encrypted student login PDF archive.',
+        });
+        if (auditError) throw auditError;
+        return respond(200, { archived: true });
+      }
+
+      if (!credential.login_pdf_storage_path || !credential.login_pdf_nonce) {
+        return respond(404, { error: 'No archived PDF is available for this account. Reset the temporary password to create a new login document.' });
+      }
+      if (!credential.login_pdf_storage_path.startsWith(`${schoolId}/${studentId}/`)) {
+        throw new Error('The archived student login PDF path is invalid.');
+      }
+      const { data: archivedFile, error: downloadError } = await adminClient.storage.from(LOGIN_PDF_BUCKET)
+        .download(credential.login_pdf_storage_path);
+      if (downloadError) throw downloadError;
+      const encryptedBytes = new Uint8Array(await archivedFile.arrayBuffer());
+      const pdf = await decryptLoginPdf(encryptedBytes, credential.login_pdf_nonce, schoolId, studentId);
+      if (new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-') {
+        throw new Error('The archived student login PDF is invalid.');
+      }
+      const { data: student, error: studentError } = await adminClient.from('students')
+        .select('first_name,last_name,student_number')
+        .eq('school_id', schoolId)
+        .eq('id', studentId)
+        .single();
+      if (studentError) throw studentError;
+      const { error: auditError } = await adminClient.from('student_account_audit').insert({
+        school_id: schoolId,
+        student_id: studentId,
+        actor_id: user.id,
+        action: 'pdf_generated',
+        outcome: 'success',
+        detail: 'An authorized administrator downloaded an archived student login PDF.',
+      });
+      if (auditError) throw auditError;
+      return respond(200, {
+        pdfBase64: encodeBase64(pdf),
+        filename: `student-login-information-${safeFilename(`${student.first_name} ${student.last_name}`)}-${safeFilename(student.student_number)}.pdf`,
+      });
+    }
 
     const { data: maintenance, error: maintenanceError } = await adminClient.rpc('platform_maintenance_status', {
       target_school: schoolId,
@@ -118,7 +268,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: existingCredentials, error: credentialsError } = await adminClient
       .from('student_credentials')
-      .select('student_id,profile_id,login_identifier')
+      .select('student_id,profile_id,login_identifier,login_pdf_storage_path')
       .eq('school_id', schoolId);
     if (credentialsError) throw credentialsError;
     const credentialByStudent = new Map((existingCredentials ?? []).map((row) => [row.student_id, row]));
@@ -135,6 +285,7 @@ Deno.serve(async (request: Request) => {
           studentNumber: student.student_number ?? '',
           name: `${student.first_name ?? ''} ${student.last_name ?? ''}`.trim(),
           loginIdentifier: '',
+          hasLoginPdf: Boolean(credentialByStudent.get(student.id)?.login_pdf_storage_path),
           status: 'missing',
         });
         continue;
@@ -146,6 +297,7 @@ Deno.serve(async (request: Request) => {
           studentNumber: student.student_number,
           name: `${student.first_name} ${student.last_name}`,
           loginIdentifier: credentialByStudent.get(student.id)?.login_identifier ?? '',
+          hasLoginPdf: Boolean(credentialByStudent.get(student.id)?.login_pdf_storage_path),
           status: 'skip',
         });
         continue;
@@ -161,6 +313,7 @@ Deno.serve(async (request: Request) => {
           studentNumber: student.student_number,
           name: `${student.first_name} ${student.last_name}`,
           loginIdentifier: identifier,
+          hasLoginPdf: false,
           status: 'collision',
         });
         continue;
@@ -171,6 +324,7 @@ Deno.serve(async (request: Request) => {
         studentNumber: student.student_number,
         name: `${student.first_name} ${student.last_name}`,
         loginIdentifier: identifier,
+        hasLoginPdf: Boolean(credentialByStudent.get(student.id)?.login_pdf_storage_path),
         status: 'create',
       });
     }
@@ -241,10 +395,17 @@ Deno.serve(async (request: Request) => {
             .update({
               must_change_password: true,
               handover_expires_at: expiresAt,
+              login_pdf_storage_path: null,
+              login_pdf_nonce: null,
               updated_at: new Date().toISOString(),
             })
             .eq('school_id', schoolId).eq('student_id', row.studentId).eq('profile_id', existing.profile_id);
           if (credentialError) throw credentialError;
+          if (existing.login_pdf_storage_path) {
+            const { error: archiveError } = await adminClient.storage.from(LOGIN_PDF_BUCKET)
+              .remove([existing.login_pdf_storage_path]);
+            if (archiveError) console.error('Could not remove a replaced encrypted student login PDF archive.', archiveError);
+          }
           created.push({
             studentId: row.studentId, name: row.name, studentNumber: row.studentNumber,
             loginIdentifier: existing.login_identifier, temporaryPassword: tempPassword, expiresAt,

@@ -6,7 +6,8 @@ import { EmptyState, ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import type { SchoolClass } from '../types/database';
 import { StudentProfileCorrectionRequestsPanel } from './StudentProfileCorrectionRequestsPanel';
-import { createStudentLoginPdf, type StudentLoginPdfCredential } from '../lib/student-login-pdf';
+import type { StudentLoginPdfCredential } from '../lib/student-login-pdf';
+import { archiveStudentLoginPdfs, downloadArchivedStudentLoginPdf } from '../lib/student-login-pdf-archive';
 
 type StudentStatus = 'active' | 'inactive' | 'graduated' | 'transferred' | 'withdrawn';
 type StudentRow = {
@@ -107,6 +108,7 @@ export function StudentsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [provisionPrompt, setProvisionPrompt] = useState<StudentLoginPdfCredential[] | null>(null);
   const [showProvisionPrompt, setShowProvisionPrompt] = useState(false);
+  const [hasArchivedLoginPdf, setHasArchivedLoginPdf] = useState(false);
   const [mergeCandidateId, setMergeCandidateId] = useState('');
   const [mergeReason, setMergeReason] = useState('');
   const [merging, setMerging] = useState(false);
@@ -236,15 +238,17 @@ export function StudentsPage() {
       setAuditEvents([]);
       setAttendanceSnapshot([]);
       setPublishedResults([]);
+      setHasArchivedLoginPdf(false);
       return;
     }
     setDetailLoading(true);
+    setHasArchivedLoginPdf(false);
     setError('');
     try {
       const client = requireSupabase();
       const attendanceStart = new Date();
       attendanceStart.setDate(attendanceStart.getDate() - 90);
-      const [profileResult, contactResult, historyResult, documentResult, academicResult, auditResult, yearResult, attendanceResult, resultsResult] = await Promise.all([
+      const [profileResult, contactResult, historyResult, documentResult, academicResult, auditResult, yearResult, attendanceResult, resultsResult, loginPdfResult] = await Promise.all([
         client.from('student_private_profiles')
           .select('phone,address,city,region,postal_code,country,gender,nationality,admission_date')
           .eq('school_id', schoolId).eq('student_id', selectedStudent.id).maybeSingle(),
@@ -278,6 +282,9 @@ export function StudentsPage() {
           .select('id,assessment_date,marks_obtained,maximum_marks,percentage,assessment:learning_assessments!inner(title,subject)')
           .eq('school_id', schoolId).eq('student_id', selectedStudent.id).eq('status', 'published')
           .order('assessment_date', { ascending: false }).limit(10),
+        client.from('student_credentials')
+          .select('login_pdf_storage_path')
+          .eq('school_id', schoolId).eq('student_id', selectedStudent.id).maybeSingle(),
       ]);
       if (profileResult.error) throw profileResult.error;
       if (contactResult.error) throw contactResult.error;
@@ -288,6 +295,7 @@ export function StudentsPage() {
       if (yearResult.error) throw yearResult.error;
       if (attendanceResult.error) throw attendanceResult.error;
       if (resultsResult.error) throw resultsResult.error;
+      if (loginPdfResult.error) throw loginPdfResult.error;
       setProfile(profileResult.data as PrivateProfile | null);
       setContacts((contactResult.data ?? []) as EmergencyContact[]);
       setHistory((historyResult.data ?? []) as LifecycleRecord[]);
@@ -297,6 +305,7 @@ export function StudentsPage() {
       setAcademicYears((yearResult.data ?? []) as { id: string; name: string }[]);
       setAttendanceSnapshot((attendanceResult.data ?? []) as unknown as StudentAttendanceSnapshot[]);
       setPublishedResults((resultsResult.data ?? []) as unknown as StudentPublishedResult[]);
+      setHasArchivedLoginPdf(Boolean(loginPdfResult.data?.login_pdf_storage_path));
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Could not load the student profile.');
     } finally {
@@ -471,13 +480,52 @@ export function StudentsPage() {
             setProvisionPrompt(credentials);
             setShowProvisionPrompt(true);
             setSuccess(`Student added with ID ${saved.student_number}. A Student Portal account was created securely.`);
+            const client = requireSupabase();
+            const [schoolResult, moduleResult] = await Promise.all([
+              client.from('schools')
+                .select('name,contact_email,contact_phone,primary_color,logo_path,timezone')
+                .eq('id', schoolId).single(),
+              client.from('school_module_settings')
+                .select('module_timetable,module_announcements,module_assignments,module_learning,module_attendance,module_assessment_results,module_library,module_events,module_calendar')
+                .eq('school_id', schoolId).maybeSingle(),
+            ]);
+            if (schoolResult.error) throw schoolResult.error;
+            if (moduleResult.error) throw moduleResult.error;
+            const school = schoolResult.data;
+            const archiveFailures = await archiveStudentLoginPdfs(schoolId, credentials, {
+              name: school.name,
+              contactEmail: school.contact_email,
+              contactPhone: school.contact_phone,
+              primaryColor: school.primary_color,
+              logoUrl: school.logo_path,
+              timezone: school.timezone,
+              portalFeatures: [
+                moduleResult.data?.module_timetable !== false ? 'Your timetable' : null,
+                moduleResult.data?.module_announcements !== false ? 'School announcements' : null,
+                moduleResult.data?.module_assignments !== false ? 'Assignments' : null,
+                moduleResult.data?.module_learning !== false ? 'Learning materials' : null,
+                moduleResult.data?.module_attendance !== false ? 'Attendance' : null,
+                moduleResult.data?.module_assessment_results !== false ? 'Published results' : null,
+                moduleResult.data?.module_library ? 'Library catalogue and your loans' : null,
+                moduleResult.data?.module_events !== false || moduleResult.data?.module_calendar !== false ? 'School events and calendar dates' : null,
+                'Positive recognition shared by your school',
+              ].filter((feature): feature is string => Boolean(feature)),
+            }, `${window.location.origin}/login`);
+            if (archiveFailures.length) {
+              setError(`The account was created, but its login PDF could not be archived. Retry the PDF download before the temporary password expires.`);
+            } else {
+              setHasArchivedLoginPdf(true);
+            }
           } else if (provisionResult.data?.error) {
             setSuccess(`Student added with ID ${saved.student_number}. Portal access is not set up: ${provisionResult.data.error}`);
           } else if (provisionResult.error) {
             setSuccess(`Student added with ID ${saved.student_number}. Portal provisioning failed; retry from Set up student portal accounts.`);
           }
-        } catch {
-          setSuccess(`Student added with ID ${saved.student_number}. Portal provisioning was not completed; retry from Set up student portal accounts.`);
+        } catch (provisionError) {
+          setSuccess(`Student added with ID ${saved.student_number}.`);
+          setError(provisionError instanceof Error
+            ? `Portal setup or PDF archiving needs attention: ${provisionError.message}`
+            : 'Portal setup or PDF archiving was not completed. Retry from Set up student portal accounts.');
         }
       }
     } catch (saveError) {
@@ -601,38 +649,39 @@ export function StudentsPage() {
       setError('Only a school administrator can generate student login PDFs.');
       return;
     }
-    if (new Date(credential.expiresAt).getTime() <= Date.now()) {
-      setError('The temporary-password handover window has expired. Reset the student password to issue a new login document.');
-      return;
-    }
-    if (!alreadyConfirmed && !window.confirm('This PDF contains a temporary password. Store and share it securely. Continue?')) return;
+    if (!alreadyConfirmed && !window.confirm('This PDF contains a temporary password, which may be expired. Store and share it securely. Continue?')) return;
     setError('');
     try {
-      const { data: school, error: schoolError } = await requireSupabase().from('schools')
-        .select('name,contact_email,contact_phone,primary_color,logo_path,timezone')
-        .eq('id', schoolId)
-        .single();
-      if (schoolError) throw schoolError;
-      const output = await createStudentLoginPdf(credential, {
-        name: school.name,
-        contactEmail: school.contact_email,
-        contactPhone: school.contact_phone,
-        primaryColor: school.primary_color,
-        logoUrl: school.logo_path,
-        timezone: school.timezone,
-      }, `${window.location.origin}/login`);
-      output.doc.save(output.filename);
-      const { error: auditError } = await requireSupabase().from('student_account_audit').insert({
-        school_id: schoolId,
-        student_id: credential.studentId,
-        actor_id: user.id,
-        action: 'pdf_generated',
-        outcome: 'success',
-        detail: 'An authorized administrator generated a student login-information PDF.',
-      });
-      if (auditError) throw auditError;
+      if (!hasArchivedLoginPdf) {
+        const { data: school, error: schoolError } = await requireSupabase().from('schools')
+          .select('name,contact_email,contact_phone,primary_color,logo_path,timezone')
+          .eq('id', schoolId)
+          .single();
+        if (schoolError) throw schoolError;
+        const archiveFailures = await archiveStudentLoginPdfs(schoolId, [credential], {
+          name: school.name,
+          contactEmail: school.contact_email,
+          contactPhone: school.contact_phone,
+          primaryColor: school.primary_color,
+          logoUrl: school.logo_path,
+          timezone: school.timezone,
+        }, `${window.location.origin}/login`);
+        if (archiveFailures.length) throw new Error(archiveFailures[0].error);
+      }
+      await downloadArchivedStudentLoginPdf(schoolId, credential.studentId);
+      setHasArchivedLoginPdf(true);
     } catch (downloadError) {
       setError(downloadError instanceof Error ? downloadError.message : 'The student login PDF could not be generated.');
+    }
+  }
+
+  async function downloadArchivedLoginPdf() {
+    if (!canManage || !schoolId || !selectedStudent || !window.confirm('This archived PDF may contain a temporary password that has expired or changed. Continue with the download?')) return;
+    setError('');
+    try {
+      await downloadArchivedStudentLoginPdf(schoolId, selectedStudent.id);
+    } catch (downloadError) {
+      setError(downloadError instanceof Error ? downloadError.message : 'The archived student login PDF could not be downloaded.');
     }
   }
 
@@ -683,9 +732,9 @@ export function StudentsPage() {
       {error && <ErrorState message={error} />}
       {provisionPrompt?.length ? <section className="content-card">
         <div className="section-heading"><div><span className="eyebrow">Temporary handover</span><h2>Login documents ready</h2></div></div>
-        <p>These temporary credentials are available only until their expiry time. Generate one PDF for each student and share it privately.</p>
+        <p>Download or share each login PDF privately. An encrypted copy remains available to authorized administrators after expiry; the expired password will no longer sign in.</p>
         <div className="action-row">{provisionPrompt.filter((credential) => new Date(credential.expiresAt).getTime() > Date.now()).map((credential) => (
-          <button key={credential.studentId} type="button" className="button button-quiet" onClick={() => void downloadCredentialPdf(credential)}>
+          <button key={credential.studentId} type="button" className="button button-quiet" onClick={() => void downloadCredentialPdf(credential)} disabled={saving}>
             <FileText size={15} />Download PDF for {credential.name}
           </button>
         ))}</div>
@@ -717,6 +766,7 @@ export function StudentsPage() {
               <div className="student-detail-heading">
                 <span className="avatar">{selectedStudent.first_name.slice(0, 1)}{selectedStudent.last_name.slice(0, 1)}</span>
                 <div><span className="eyebrow">Student profile</span><h2>{selectedStudent.first_name} {selectedStudent.last_name}</h2><p>{selectedStudent.student_number} · {selectedStudent.school_classes?.name ?? 'No class assigned'}</p></div>
+                {canManage && hasArchivedLoginPdf && <button className="button button-quiet" onClick={() => void downloadArchivedLoginPdf()}><FileText size={15} />Download login PDF</button>}
                 {canManage && <button className="button button-secondary" onClick={openForm}>Edit profile</button>}
               </div>
               {detailLoading ? <LoadingState label="Loading student details…" /> : canManage ? <>
@@ -819,8 +869,8 @@ export function StudentsPage() {
       </div>
       {showProvisionPrompt && provisionPrompt && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowProvisionPrompt(false); }}>
         <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="student-portal-prompt-title">
-          <div className="modal-heading"><div><span className="eyebrow">Sensitive handover</span><h2 id="student-portal-prompt-title">Generate login-information PDF?</h2></div></div>
-          <p>The Student Portal account was created. The PDF contains a temporary password; download and share it privately.</p>
+          <div className="modal-heading"><div><span className="eyebrow">Sensitive handover</span><h2 id="student-portal-prompt-title">Download login-information PDF?</h2></div></div>
+          <p>The PDF contains a temporary password. An encrypted copy remains available to authorized administrators after expiry, but the password will no longer work once it expires or changes.</p>
           <div className="action-row">
             <button className="button button-primary" type="button" onClick={() => {
               void (async () => {
@@ -829,8 +879,8 @@ export function StudentsPage() {
                 }
                 setShowProvisionPrompt(false);
               })();
-            }}><FileText size={15} />Generate individual PDFs</button>
-            <button className="button button-quiet" type="button" onClick={() => setShowProvisionPrompt(false)}>Not now</button>
+            }} disabled={saving}><FileText size={15} />Download individual PDFs</button>
+            <button className="button button-quiet" type="button" onClick={() => setShowProvisionPrompt(false)} disabled={saving}>Not now</button>
           </div>
         </section>
       </div>}
