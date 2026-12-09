@@ -39,3 +39,9 @@ verify_jwt = false
 
 [functions.student-behaviour-email]
 verify_jwt = false
+
+[functions.student-credential-setup]
+verify_jwt = false
+
+[functions.student-temporary-password-change]
+verify_jwt = false
