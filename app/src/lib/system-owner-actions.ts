@@ -1,7 +1,7 @@
 import { requireSupabase } from './supabase';
 
-export async function invokeSystemOwnerAction(body: Record<string, unknown>) {
-  const result = await requireSupabase().functions.invoke('system-owner-admin', { body });
+export async function invokeSystemOwnerAction(options: { body: Record<string, unknown> }) {
+  const result = await requireSupabase().functions.invoke('system-owner-admin', options);
   if (result.error) return result;
   const data = result.data;
   if (typeof data === 'object' && data !== null

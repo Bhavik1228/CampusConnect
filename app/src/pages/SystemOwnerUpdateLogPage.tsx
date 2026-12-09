@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Bell, RefreshCw, Trash2 } from 'lucide-react';
 import { ErrorState, LoadingState } from '../components/Feedback';
-import { requireSupabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import type { AppRole, SystemUpdateLog } from '../types/database';
+import { invokeSystemOwnerAction } from '../lib/system-owner-actions';
 
 type UpdateLogForm = {
   title: string;
@@ -57,12 +57,12 @@ export function SystemOwnerUpdateLogPage() {
     setLoading(true);
     setError('');
     try {
-      const { data, error: queryError } = await requireSupabase()
-        .from('system_update_logs')
-        .select('id, title, message, target_role, created_by, created_at, is_active')
-        .order('created_at', { ascending: false });
+      const { data, error: queryError } = await invokeSystemOwnerAction({
+        body: { action: 'list-update-logs' },
+      });
       if (queryError) throw queryError;
-      setLogs((data ?? []) as SystemUpdateLog[]);
+      if (!Array.isArray(data?.logs)) throw new Error('The system update log service returned an invalid response.');
+      setLogs(data.logs as SystemUpdateLog[]);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Could not load update logs.');
     } finally {
@@ -79,15 +79,14 @@ export function SystemOwnerUpdateLogPage() {
     setSaving(true);
     setError('');
     try {
-      const { error: insertError } = await requireSupabase()
-        .from('system_update_logs')
-        .insert({
+      const { error: insertError } = await invokeSystemOwnerAction({
+        body: {
+          action: 'create-update-log',
           title: form.title.trim(),
           message: form.message.trim(),
-          target_role: form.targetRole,
-          created_by: user.id,
-          is_active: true,
-        });
+          targetRole: form.targetRole,
+        },
+      });
       if (insertError) throw insertError;
       setForm(EMPTY_FORM);
       setNotice('Update log created. Users with the selected role will see it on their next login.');
@@ -104,10 +103,9 @@ export function SystemOwnerUpdateLogPage() {
     setDeleting(logId);
     setError('');
     try {
-      const { error: updateError } = await requireSupabase()
-        .from('system_update_logs')
-        .update({ is_active: false })
-        .eq('id', logId);
+      const { error: updateError } = await invokeSystemOwnerAction({
+        body: { action: 'deactivate-update-log', updateLogId: logId },
+      });
       if (updateError) throw updateError;
       setNotice('Update log deactivated. Users will no longer see it.');
       await loadLogs();
