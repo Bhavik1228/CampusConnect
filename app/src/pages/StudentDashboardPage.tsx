@@ -80,6 +80,20 @@ function schoolDayNumber(date: Date, timeZone: string) {
   return ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].indexOf(day) + 1;
 }
 
+function getLoadErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && error !== null) {
+    const message = 'message' in error && typeof error.message === 'string'
+      ? error.message
+      : '';
+    const code = 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : '';
+    if (message) return code ? `${code}: ${message}` : message;
+  }
+  return 'Your school overview could not be loaded.';
+}
+
 async function loadTodayLessons(
   student: Student,
   schoolId: string,
@@ -255,7 +269,8 @@ export function StudentDashboardPage() {
           });
         }
       } catch (loadError) {
-        if (active) setError(loadError instanceof Error ? loadError.message : 'Your school overview could not be loaded.');
+        console.error('Student school overview failed to load.', loadError);
+        if (active) setError(getLoadErrorMessage(loadError));
       } finally {
         if (active) setLoading(false);
       }
