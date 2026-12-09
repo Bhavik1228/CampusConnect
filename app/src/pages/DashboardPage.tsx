@@ -513,7 +513,7 @@ function SchoolDashboardPage() {
     { to: '/classes', label: 'Set up classes', icon: UsersRound },
     { to: '/subjects', label: 'Manage subjects', icon: BookMarked },
     ...(activeMembership?.role === 'school_admin' ? [{ to: '/settings', label: 'School settings', icon: BookMarked }] : []),
-    ...(['school_admin', 'finance_manager', 'accountant', 'bursar', 'cashier'].includes(activeMembership?.role ?? '') ? [{ to: '/finance', label: 'Student fees', icon: CircleDollarSign }] : []),
+    ...(['finance_manager', 'accountant', 'bursar', 'cashier'].includes(activeMembership?.role ?? '') ? [{ to: '/finance', label: 'Student fees', icon: CircleDollarSign }] : []),
     ...(activeMembership?.role === 'school_admin' ? [{ to: '/accounting-staff', label: 'Add accounting staff', icon: UserRoundPlus }] : []),
   ];
   const quickLinks = activeMembership?.role === 'librarian'
