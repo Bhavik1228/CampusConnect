@@ -7,6 +7,7 @@ import { resolveTimeZone } from '../lib/timezone';
 import type { DashboardSummary } from '../types/database';
 import { ErrorState, LoadingState } from '../components/Feedback';
 import { TeacherDashboardPage } from './TeacherDashboardPage';
+import { StudentDashboardPage } from './StudentDashboardPage';
 
 interface AttendanceRegister {
   class_id: string;
@@ -329,7 +330,9 @@ function attendanceRoute(date: string, sessionType: string, classId?: string | n
 
 export function DashboardPage() {
   const { activeMembership } = useAuth();
-  return activeMembership?.role === 'teacher' ? <TeacherDashboardPage /> : <SchoolDashboardPage />;
+  if (activeMembership?.role === 'teacher') return <TeacherDashboardPage />;
+  if (activeMembership?.role === 'student') return <StudentDashboardPage />;
+  return <SchoolDashboardPage />;
 }
 
 function SchoolDashboardPage() {

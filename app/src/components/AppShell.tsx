@@ -107,6 +107,23 @@ const teacherNavigationGroupTitles: Record<string, string> = {
   'learning-library': 'Learning',
   'website-communication': 'Communication',
 };
+const studentNavigation: NavigationGroup[] = [
+  { id: 'my-day', title: 'My day', icon: CalendarDays, items: [
+    { to: '/timetable', label: 'My timetable', icon: CalendarClock },
+    { to: '/attendance', label: 'My attendance', icon: ClipboardCheck },
+    { to: '/calendar', label: 'School calendar', icon: CalendarDays },
+    { to: '/announcements', label: 'Announcements', icon: BellRing, module: 'module_announcements' },
+  ] },
+  { id: 'learning', title: 'Learning', icon: BookOpenText, items: [
+    { to: '/courses-lessons', label: 'Courses & lessons', icon: Library, module: 'module_learning' },
+    { to: '/learning-materials', label: 'Learning materials', icon: FileStack, module: 'module_learning' },
+    { to: '/assignments', label: 'Assignments', icon: ClipboardList, module: 'module_assignments' },
+    { to: '/grades-results', label: 'Published results', icon: Award, module: 'module_assessment_results' },
+  ] },
+  { id: 'my-school', title: 'My school', icon: UsersRound, items: [
+    { to: '/my-profile', label: 'My profile', icon: UsersRound },
+  ] },
+];
 
 const pageNames: Record<string, string> = {
   '/dashboard': 'Overview', '/students': 'Students', '/admissions': 'Admissions & enrolment', '/teachers': 'Teachers', '/staff': 'Staff & teachers',
@@ -127,6 +144,7 @@ const pageNames: Record<string, string> = {
   '/automations': 'Automations',
   '/messaging': 'Messages', '/audit-log': 'Audit log', '/behaviour': 'Behaviour management',
   '/behaviour/my': 'My behaviour',
+  '/my-profile': 'My profile',
   '/support': 'Support Bot',
   '/draft-recovery-demo': 'Draft recovery demo',
   '/library': 'Library', '/health': 'Student health', '/health/report': 'Health report', '/visitors': 'Visitor management',
@@ -157,6 +175,11 @@ export function AppShell() {
   const isSecretaryRole = activeMembership?.role === 'secretary';
   const isRestrictedRole = isHealthcareRole || isSecretaryRole;
   const limitedRolePaths: Partial<Record<AppRole, string[]>> = {
+    student: [
+      '/dashboard', '/timetable', '/attendance', '/calendar', '/announcements',
+      '/courses-lessons', '/learning-materials', '/assignments', '/grades-results',
+      '/my-profile', '/account-security',
+    ],
     auditor: ['/dashboard', '/school-data', '/finance', '/audit-log', '/account-security'],
     librarian: ['/dashboard', '/library', '/behaviour', '/account-security'],
     accounts_payable_officer: ['/dashboard', '/account-security'],
@@ -279,7 +302,9 @@ export function AppShell() {
   };
   const disabledModule = moduleForPath[modulePath] && modules?.[moduleForPath[modulePath]] === false;
   const isAccountingRole = ['finance_manager', 'accountant', 'bursar', 'cashier'].includes(activeMembership?.role ?? '');
-  const roleNavigation = isLimitedRole
+  const roleNavigation = activeMembership?.role === 'student'
+    ? studentNavigation
+    : isLimitedRole
     ? navigation.map((group) => ({ ...group, items: group.items.filter((item) => rolePaths.includes(item.to)) }))
       .filter((group) => group.items.length > 0)
     : activeMembership?.role === 'teacher'
@@ -313,7 +338,7 @@ export function AppShell() {
   const accessibleNavigation = [
     ...(!isRestrictedRole ? [dashboardNavigationItem, accountSecurityItem] : []),
     supportItem,
-    draftDemoItem,
+    ...(activeMembership?.role === 'student' ? [] : [draftDemoItem]),
     ...accessibleNavigationGroups.flatMap((group) => group.items),
   ];
   const canAccessSettings = !isRestrictedRole && !isLimitedRole && !isAccountingRole && activeMembership?.role !== 'teacher';

@@ -1839,6 +1839,35 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
   .library-question-actions { width: 100%; justify-content: flex-end; }
   .test-editor-footer { align-items: flex-start; flex-direction: column; }
 }
+
+.student-week-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.student-timetable-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: start; gap: 10px; }
+.student-timetable-day { min-width: 0; padding: 14px; }
+.student-timetable-day.is-today { border-color: var(--cc-color-087e83); }
+.student-timetable-day > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 5px; min-height: 36px; margin-bottom: 10px; color: var(--cc-color-34384e); font-size: 0.875rem; font-weight: 700; }
+.student-timetable-day > header small { color: var(--cc-color-087e83); font-size: 0.75rem; }
+.student-timetable-day ol { margin: 0; padding: 0; list-style: none; }
+.student-timetable-day li { display: flex; flex-direction: column; gap: 5px; padding: 10px 0; border-top: 1px solid var(--cc-color-eaebf2); }
+.student-timetable-day li strong { color: var(--cc-color-2e3249); font-size: 0.875rem; }
+.student-timetable-day li span { display: flex; align-items: center; gap: 4px; color: var(--cc-color-087e83); font-size: 0.75rem; font-weight: 600; }
+.student-timetable-day li small, .student-timetable-empty { margin: 0; color: var(--cc-color-777c8d); font-size: 0.75rem; }
+.student-timetable-changes { display: grid; gap: 10px; }
+.student-timetable-changes article { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; border-top: 1px solid var(--cc-color-eaebf2); }
+.student-change-action { flex: none; min-width: 72px; padding: 4px 7px; border-radius: 999px; background: var(--cc-color-eaf4ff); color: var(--cc-color-397fc2); font-size: 0.75rem; font-weight: 700; text-align: center; text-transform: capitalize; }
+.student-change-action.cancel { background: var(--cc-color-fceeed); color: var(--cc-color-b74242); }
+.student-timetable-changes article strong { color: var(--cc-color-2e3249); font-size: 0.875rem; }
+.student-timetable-changes article p, .student-timetable-changes article small { display: block; margin: 4px 0 0; color: var(--cc-color-777c8d); font-size: 0.8125rem; }
+@media (max-width: 1180px) {
+  .student-timetable-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .student-timetable-week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-week-controls { justify-content: flex-start; }
+}
+@media (max-width: 520px) {
+  .student-timetable-week { grid-template-columns: 1fr; }
+  .student-week-controls .date-chip { order: -1; width: 100%; }
+}
 @media print {
   @page { size: portrait; margin: 15mm; }
   body { background: var(--cc-color-white); }

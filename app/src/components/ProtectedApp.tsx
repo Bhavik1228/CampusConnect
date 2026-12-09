@@ -78,6 +78,7 @@ import { SystemOwnerUpdateLogPage } from '../pages/SystemOwnerUpdateLogPage';
 import { UpdateLogBanner } from '../components/UpdateLogBanner';
 import { StudentBehaviourFamilyPage } from '../pages/StudentBehaviourFamilyPage';
 import { CurriculumIntelligencePage } from '../pages/CurriculumIntelligencePage';
+import { StudentProfilePage } from '../pages/StudentProfilePage';
 import { SystemOwnerAdministratorsPage } from '../pages/SystemOwnerAdministratorsPage';
 import { AdministratorPasswordPage } from '../pages/AdministratorPasswordPage';
 
@@ -237,6 +238,7 @@ export function ProtectedApp() {
           <Route path="/academic-planning" element={<AcademicPlanningPage />} />
           <Route path="/support" element={<SupportPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/my-profile" element={<StudentProfilePage />} />
           <Route path="/behaviour/report/:recordId" element={<StudentBehaviourPage />} />
           <Route path="/behaviour/my" element={<StudentBehaviourFamilyPage />} />
           <Route path="/students" element={<StudentsPage />} />

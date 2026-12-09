@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../compone
 import { requireSupabase } from '../lib/supabase';
 import { resolveTimeZone } from '../lib/timezone';
 import { TimetableManager } from './TimetableManager';
+import { StudentTimetablePage } from './StudentTimetablePage';
 
 type ScheduleStatus = 'draft' | 'published' | 'archived';
 type EntryType = 'lesson' | 'registration' | 'break' | 'lunch' | 'other';
@@ -215,6 +216,13 @@ async function loadEntries(schoolId: string) {
 }
 
 export function TimetableDashboardPage() {
+  const { activeMembership } = useAuth();
+  return activeMembership?.role === 'student'
+    ? <StudentTimetablePage />
+    : <TimetableManagementDashboardPage />;
+}
+
+function TimetableManagementDashboardPage() {
   const { activeMembership, user } = useAuth();
   const schoolId = activeMembership?.school_id;
   const timeZone = resolveTimeZone(activeMembership?.school.timezone);

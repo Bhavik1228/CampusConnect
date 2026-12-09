@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import type { SchoolClass } from '../types/database';
+import { StudentProfileCorrectionRequestsPanel } from './StudentProfileCorrectionRequestsPanel';
 
 type StudentStatus = 'active' | 'inactive' | 'graduated' | 'transferred' | 'withdrawn';
 type StudentRow = {
@@ -592,6 +593,7 @@ export function StudentsPage() {
           <p>Checks include required identity and contact fields, active class placement, date consistency, emergency contacts, supporting documents, and potential duplicate identities. Flags are review prompts, not automatic corrections.</p>
         </>}
       </section>}
+      {canManage && <StudentProfileCorrectionRequestsPanel />}
       {success && <p className="inline-success" role="status">{success}</p>}
       {error && <ErrorState message={error} />}
       <div className="student-manager-layout">
