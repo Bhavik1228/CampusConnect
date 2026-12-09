@@ -74,6 +74,8 @@ import { DraftRecoveryDemoPage } from '../pages/DraftRecoveryDemoPage';
 import { PastPaperPipelinePage } from '../pages/PastPaperPipelinePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { StudentBehaviourPage } from '../pages/StudentBehaviourPage';
+import { SystemOwnerUpdateLogPage } from '../pages/SystemOwnerUpdateLogPage';
+import { UpdateLogBanner } from '../components/UpdateLogBanner';
 import { StudentBehaviourFamilyPage } from '../pages/StudentBehaviourFamilyPage';
 import { CurriculumIntelligencePage } from '../pages/CurriculumIntelligencePage';
 import { SystemOwnerAdministratorsPage } from '../pages/SystemOwnerAdministratorsPage';
@@ -197,6 +199,7 @@ function AcademicLeadGate() {
 export function ProtectedApp() {
   return (
     <PlatformBrandingProvider>
+      <UpdateLogBanner />
       <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginRoute />} />
@@ -222,6 +225,7 @@ export function ProtectedApp() {
             <Route path="accessibility" element={<SystemOwnerAccessibilityPage />} />
             <Route path="support" element={<SystemOwnerSupportPage />} />
             <Route path="administrators" element={<SystemOwnerAdministratorsPage />} />
+            <Route path="update-log" element={<SystemOwnerUpdateLogPage />} />
           </Route>
         </Route>
         <Route element={<SchoolWorkspaceGate />}>

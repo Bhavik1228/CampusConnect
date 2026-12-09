@@ -307,6 +307,7 @@ export function SchoolSettingsPage() {
   const [security, setSecurity] = useState<SchoolSecuritySettings | null>(null);
   const [securityEvents, setSecurityEvents] = useState<Array<{ action: string; created_at: string; actor_name: string | null; metadata?: { outcome?: string } }>>([]);
   const [website, setWebsite] = useState<WebsiteSettings | null>(null);
+  const [credentialSubdomain, setCredentialSubdomain] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<SettingsTab | null>(null);
   const [error, setError] = useState('');
@@ -361,7 +362,7 @@ export function SchoolSettingsPage() {
       setError('');
       try {
         const client = requireSupabase();
-        const [schoolResult, campusResult, academicResult, attendanceResult, statusResult, communicationResult, moduleResult, securityResult, websiteResult] = await Promise.all([
+        const [schoolResult, campusResult, academicResult, attendanceResult, statusResult, communicationResult, moduleResult, securityResult, websiteResult, credentialSetupResult] = await Promise.all([
           client.from('schools').select('name, timezone, contact_email, contact_phone, address, website, logo_path, primary_color, secondary_color, motto, established_year, school_type, accreditation, student_id_prefix, student_id_format, default_language').eq('id', activeSchoolId).single(),
           client.from('school_campuses').select('*').eq('school_id', activeSchoolId).order('is_primary', { ascending: false }).order('name'),
           client.from('school_academic_policies').select('*').eq('school_id', activeSchoolId).single(),
@@ -371,8 +372,9 @@ export function SchoolSettingsPage() {
           client.from('school_module_settings').select('*').eq('school_id', activeSchoolId).single(),
           client.from('school_security_settings').select('*').eq('school_id', activeSchoolId).single(),
           client.from('school_websites').select('*').eq('school_id', activeSchoolId).maybeSingle(),
+          client.from('student_credential_setup').select('subdomain').eq('school_id', activeSchoolId).maybeSingle(),
         ]);
-        const resultError = [schoolResult, campusResult, academicResult, attendanceResult, statusResult, communicationResult, moduleResult, securityResult, websiteResult].find((result) => result.error)?.error;
+        const resultError = [schoolResult, campusResult, academicResult, attendanceResult, statusResult, communicationResult, moduleResult, securityResult, websiteResult, credentialSetupResult].find((result) => result.error)?.error;
         if (resultError && !isMissingSchemaError(resultError)) throw resultError;
         const school = schoolResult.data;
         if (active && school) {
@@ -397,6 +399,7 @@ export function SchoolSettingsPage() {
           setWebsite(websiteResult.data
             ? websiteResult.data as WebsiteSettings
             : emptyWebsite(activeSchoolId, school.name, school.contact_email, user?.id ?? ''));
+          setCredentialSubdomain(credentialSetupResult.data?.subdomain ?? '');
         }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : 'Could not load school settings.');
@@ -544,6 +547,12 @@ export function SchoolSettingsPage() {
         if (statusError) throw new Error(`Attendance rules were saved, but attendance statuses could not be saved: ${statusError.message}`);
       } else if (section === 'portals' && communication) {
         await persist('school_communication_settings', communication);
+        if (credentialSubdomain !== null && credentialSubdomain !== undefined) {
+          const { error: credentialError } = await requireSupabase()
+            .from('student_credential_setup')
+            .upsert({ school_id: schoolId, subdomain: credentialSubdomain.trim().toLowerCase() || null, auto_generated: false, updated_by: user?.id ?? null }, { onConflict: 'school_id' });
+          if (credentialError) throw credentialError;
+        }
       } else if (section === 'modules' && modules) {
         await persist('school_module_settings', modules);
         const { error: mobileSaveError } = await requireSupabase().rpc('save_school_mobile_access', {
@@ -862,6 +871,12 @@ export function SchoolSettingsPage() {
               </div>
               <label className="field"><span>Email footer</span><textarea rows={3} maxLength={1000} disabled={!canEdit} value={communication.email_footer ?? ''} onChange={(event) => setCommunication({ ...communication, email_footer: event.target.value || null })} /></label>
             </Section>
+            {canEdit && (
+              <Section title="Student login subdomain" detail="Set the subdomain used for student login emails (e.g. s12345john@myschool.campusconnect.example). Changing this will regenerate credentials for students who don't have accounts yet.">
+                <TextField label="Subdomain" value={credentialSubdomain ?? ''} disabled={!canEdit} maxLength={60} onChange={(value) => setCredentialSubdomain(value)} placeholder="myschool" />
+                <small>Only lowercase letters, numbers, and hyphens. This becomes the part before @ in student login emails.</small>
+              </Section>
+            )}
             <Section title="Delivery channels & notification categories" detail="Configure optional delivery channels and the types of updates families receive.">
               <Toggle label="Enable SMS notifications" checked={communication.sms_enabled} disabled={!canEdit} onChange={(checked) => setCommunication({ ...communication, sms_enabled: checked })} />
               {communication.sms_enabled && <div className="settings-fields settings-fields-spaced">

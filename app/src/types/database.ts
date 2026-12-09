@@ -224,6 +224,42 @@ export interface SchoolIntegrationSettings {
   updated_at: string;
 }
 
+export interface StudentCredential {
+  id: string;
+  student_id: string;
+  school_id: string;
+  email: string;
+  temporary_password: string;
+  password_changed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StudentCredentialSetup {
+  school_id: string;
+  subdomain: string | null;
+  auto_generated: boolean;
+  generated_at: string | null;
+  generated_by: string | null;
+}
+
+export interface SystemUpdateLog {
+  id: string;
+  title: string;
+  message: string;
+  target_role: AppRole;
+  created_by: string;
+  created_at: string;
+  is_active: boolean;
+}
+
+export interface UserDismissedUpdateLog {
+  id: string;
+  user_id: string;
+  update_log_id: string;
+  dismissed_at: string;
+}
+
 export interface SchoolNotificationTemplate {
   id: string;
   school_id: string;

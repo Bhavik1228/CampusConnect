@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, GraduationCap, Plus, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
 import { createPrerequisiteRecord } from '../lib/prerequisite-records';
@@ -11,6 +11,7 @@ type Kind = 'students' | 'teachers' | 'classes' | 'subjects';
 type DirectoryRow = Student | SchoolClass | Subject | { id: string; first_name: string; last_name: string; email: string | null; status: string };
 type ClassCalendar = { id: string; name: string; division_name: string | null; is_default: boolean };
 type ClassAcademicYear = { id: string; name: string; calendar_id: string; is_current: boolean };
+type CredentialPreview = { student_id: string; student_number: string; name: string; email: string; temporary_password: string };
 
 const config: Record<Kind, { title: string; description: string; singular: string; searchHint: string }> = {
   students: { title: 'Students', description: 'Manage student records, enrollment, and class placement.', singular: 'student', searchHint: 'Search name or student ID' },
@@ -40,6 +41,10 @@ export function DirectoryPage({ kind }: { kind: Kind }) {
   const meta = config[kind];
   const canManage = membership?.role === 'school_admin' || membership?.role === 'system_admin';
   const canManageSubjects = canManage || membership?.role === 'academic_coordinator' || (kind === 'subjects' && isHod);
+  const [subdomain, setSubdomain] = useState('');
+  const [credentialSetup, setCredentialSetup] = useState<{ subdomain: string | null; auto_generated: boolean; generated_at: string | null } | null>(null);
+  const [generatingCredentials, setGeneratingCredentials] = useState(false);
+  const [generatedCredentials, setGeneratedCredentials] = useState<CredentialPreview[]>([]);
 
   const load = useCallback(async () => {
     if (!activeMembership) return;
@@ -49,14 +54,18 @@ export function DirectoryPage({ kind }: { kind: Kind }) {
       const client = requireSupabase();
       const schoolId = activeMembership.school_id;
       if (kind === 'students') {
-        const [students, classRows] = await Promise.all([
+        const [students, classRows, setupResult] = await Promise.all([
           client.from('students').select('id,school_id,student_number,first_name,last_name,email,date_of_birth,status,class_id,created_at,school_classes(name)').eq('school_id', schoolId).order('last_name').range(0, 99),
           client.from('school_classes').select('id,school_id,name,grade_level,academic_year_id,created_at').eq('school_id', schoolId).order('name'),
+          client.from('student_credential_setup').select('subdomain,auto_generated,generated_at').eq('school_id', schoolId).maybeSingle(),
         ]);
         if (students.error) throw students.error;
         if (classRows.error) throw classRows.error;
+        if (setupResult.error) throw setupResult.error;
         setRows((students.data ?? []) as unknown as Student[]);
         setClasses(classRows.data ?? []);
+        setSubdomain(setupResult.data?.subdomain ?? '');
+        setCredentialSetup(setupResult.data ?? null);
       } else if (kind === 'teachers') {
         const { data, error: queryError } = await client.from('teacher_profiles').select('id,first_name,last_name,email,status').eq('school_id', schoolId).order('last_name').range(0, 99);
         if (queryError) throw queryError;
@@ -109,7 +118,40 @@ export function DirectoryPage({ kind }: { kind: Kind }) {
     } finally {
       setLoading(false);
     }
-  }, [activeMembership, kind, meta.title, membership?.role, user?.id, canManage, canManageSubjects]);
+  }, [activeMembership, kind, meta.title, membership?.role, user?.id, canManage, canManageSubjects, subdomain]);
+
+  async function generateCredentials(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeMembership || !user) return;
+    if (!subdomain.trim()) {
+      setError('Please enter the school subdomain.');
+      return;
+    }
+    const studentsWithoutCredentials = rows.filter((row) => kind === 'students' && !(row as Student).email);
+    if (studentsWithoutCredentials.length === 0) return;
+    setGeneratingCredentials(true);
+    setError('');
+    try {
+      const { data, error: invokeError } = await requireSupabase().functions.invoke('student-credential-setup', {
+        body: {
+          school_id: activeMembership.school_id,
+          subdomain: subdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+          action: 'generate',
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      const previews = (data?.previews ?? []) as CredentialPreview[];
+      setGeneratedCredentials(previews);
+      setError('');
+      setSubdomain(subdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-'));
+      await load();
+    } catch (invokeError) {
+      setError(invokeError instanceof Error ? invokeError.message : 'Could not generate credentials.');
+    } finally {
+      setGeneratingCredentials(false);
+    }
+  }
 
   useEffect(() => { void load(); }, [load, refreshKey]);
 
@@ -265,6 +307,72 @@ export function DirectoryPage({ kind }: { kind: Kind }) {
       {formSuccess && <p className="inline-success" role="status">{formSuccess}</p>}
       {error && <ErrorState message={error} />}
       {kind === 'subjects' && isHod && <p className="inline-success">Head of Department access: you can manage subjects assigned to your department.</p>}
+      {kind === 'students' && canManage && credentialSetup && (
+        <section className="content-card">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">Student login credentials</span>
+              <h2>Generate student accounts</h2>
+              <p>Create Campus Connect login credentials for students who don't have one yet. Each student gets a temporary password they must change on first login.</p>
+            </div>
+            <GraduationCap size={18} />
+          </div>
+          {!credentialSetup.subdomain ? (
+            <form className="accounting-form" onSubmit={generateCredentials}>
+              <label className="field">
+                <span>School subdomain</span>
+                <input required maxLength={60} value={subdomain} onChange={(event) => setSubdomain(event.target.value)} placeholder="myschool" />
+                <small>Student login emails use this subdomain: <code>s{studentNumber}{firstName}@{subdomain}.campusconnect.example</code></small>
+              </label>
+              <div className="staff-form-actions">
+                <button className="button button-primary" type="submit" disabled={generatingCredentials || !subdomain.trim()}>
+                  {generatingCredentials ? 'Generating…' : 'Generate credentials for all students'}
+                </button>
+              </div>
+            </form>
+          ) : generatedCredentials.length > 0 ? (
+            <div>
+              <p className="inline-success" role="status">Generated {generatedCredentials.length} credential{generatedCredentials.length === 1 ? '' : 's'}. Copy temporary passwords now — they won't be shown again.</p>
+              <div className="accounting-table-wrap">
+                <table className="accounting-table">
+                  <thead>
+                    <tr><th>Student</th><th>Student ID</th><th>Login email</th><th>Temporary password</th></tr>
+                  </thead>
+                  <tbody>
+                    {generatedCredentials.map((cred) => (
+                      <tr key={cred.student_id}>
+                        <td>{cred.name}</td>
+                        <td>{cred.student_number}</td>
+                        <td><code>{cred.email}</code></td>
+                        <td>
+                          <code>{cred.temporary_password}</code>
+                          <button className="icon-button" title="Copy password" onClick={() => void navigator.clipboard.writeText(cred.temporary_password)}>
+                            <ShieldCheck size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="accounting-help">Tell each student to sign in with their temporary password, then create a new password.</p>
+            </div>
+          ) : (
+            <form className="accounting-form" onSubmit={generateCredentials}>
+              <label className="field">
+                <span>School subdomain</span>
+                <input required maxLength={60} value={subdomain} onChange={(event) => setSubdomain(event.target.value)} placeholder="myschool" />
+                <small>Current subdomain: <code>{credentialSetup.subdomain}</code> — change it to regenerate.</small>
+              </label>
+              <div className="staff-form-actions">
+                <button className="button button-primary" type="submit" disabled={generatingCredentials || !subdomain.trim()}>
+                  {generatingCredentials ? 'Regenerating…' : 'Regenerate missing credentials'}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
       <section className="content-card table-card">
         <div className="table-toolbar"><label className="table-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={meta.searchHint} aria-label={meta.searchHint} /></label><span className="table-count"><SlidersHorizontal size={15} />{filteredRows.length} records</span></div>
         {loading ? <LoadingState label={`Loading ${meta.title.toLowerCase()}…`} /> : filteredRows.length === 0 ? <EmptyState title={query ? 'No matching records' : `No ${meta.title.toLowerCase()} yet`} detail={query ? 'Try a different search term.' : (kind === 'subjects' ? canManageSubjects : canManage) ? `Add your first ${meta.singular} to begin building your school records.` : `Records will appear here when your school adds ${meta.title.toLowerCase()}.`} /> : kind === 'students' || kind === 'teachers' ? <div className="table-scroll"><table><thead><tr><th>Name</th>{kind === 'students' && <><th>Student ID</th><th>Class</th></>}<th>Status</th></tr></thead><tbody>{filteredRows.map(personRow)}</tbody></table></div>         : <div className="table-scroll"><table><thead><tr><th>{kind === 'classes' ? 'Class name' : 'Subject'}</th><th>{kind === 'classes' ? 'Grade level' : 'Code'}</th>{kind === 'subjects' && <th>Department</th>}<th>Created</th></tr></thead><tbody>{filteredRows.map((row) => { const createdAt = kind === 'classes' ? (row as SchoolClass).created_at : (row as Subject).created_at; const selected = searchParams.get('commandRecord') === row.id; return kind === 'classes' ? <tr key={row.id} data-command-record={row.id} className={selected ? 'command-selected-row' : ''}><td><strong>{(row as SchoolClass).name}</strong></td><td>{(row as SchoolClass).grade_level ?? '—'}</td><td>{new Date(createdAt).toLocaleDateString()}</td></tr> : <tr key={row.id} data-command-record={row.id} className={selected ? 'command-selected-row' : ''}><td><strong>{(row as Subject).name}</strong></td><td className="mono-cell">{(row as Subject).code ?? '—'}</td><td>{canManageSubjects ? <select aria-label={`${(row as Subject).name} department`} value={(row as Subject).department_id ?? ''} onChange={(event) => void saveSubjectDepartment(row.id, event.target.value)}><option value="">Not assigned</option>{subjectDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select> : subjectDepartments.find((department) => department.id === (row as Subject).department_id)?.name ?? '—'}</td><td>{new Date(createdAt).toLocaleDateString()}</td></tr>; })}</tbody></table></div>}
