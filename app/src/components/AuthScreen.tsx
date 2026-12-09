@@ -1,18 +1,28 @@
 ﻿import { useState, type FormEvent } from 'react';
 import { ArrowRight, BookOpenCheck, Building2, Eye, EyeOff } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { getAuthErrorMessage } from '../lib/auth-errors';
 import { requireSupabase } from '../lib/supabase';
 
 export function AuthScreen() {
   const { signIn, signUp, recoveryMode, finishPasswordRecovery } = useAuth();
+  const location = useLocation();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(() => {
+    const state = location.state;
+    return typeof state === 'object'
+      && state !== null
+      && 'passwordChangeComplete' in state
+      && state.passwordChangeComplete === true
+      ? 'Your password has been changed. Sign in with your new password to continue.'
+      : '';
+  });
   const [error, setError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {

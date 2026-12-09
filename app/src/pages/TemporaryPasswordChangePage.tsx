@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
 
 export function TemporaryPasswordChangePage() {
-  const { activeMembership, refreshMemberships } = useAuth();
+  const { activeMembership, refreshMemberships, user } = useAuth();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -39,6 +39,23 @@ export function TemporaryPasswordChangePage() {
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
       if (!data?.changed) throw new Error('The password change could not be confirmed.');
+
+      if (!user?.email) {
+        await requireSupabase().auth.signOut({ scope: 'local' });
+        navigate('/login', { replace: true, state: { passwordChangeComplete: true } });
+        return;
+      }
+
+      const { error: signInError } = await requireSupabase().auth.signInWithPassword({
+        email: user.email,
+        password,
+      });
+      if (signInError) {
+        await requireSupabase().auth.signOut({ scope: 'local' });
+        navigate('/login', { replace: true, state: { passwordChangeComplete: true } });
+        return;
+      }
+
       await refreshMemberships();
       navigate('/dashboard', { replace: true });
     } catch (changeError) {
