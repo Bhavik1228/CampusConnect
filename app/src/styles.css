@@ -549,9 +549,103 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
 .attendance-sync-queue li { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--cc-color-777d91); font-size: 0.8125rem; }
 .attendance-sync-queue li strong { color: var(--cc-color-51566a); }
 .attendance-sync-queue li small { flex: none; color: var(--cc-color-858a9b); font-size: 0.75rem; }
-.attendance-tabs { display: flex; gap: 5px; overflow-x: auto; border-bottom: 1px solid var(--cc-color-e9eaf1); }
-.attendance-tabs button { flex: none; padding: 10px 13px; border: 0; border-bottom: 2px solid var(--cc-color-transparent); background: var(--cc-color-transparent); color: var(--cc-color-777d91); font-size: 0.875rem; font-weight: 650; }
+.attendance-overview { display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; align-items: center; gap: 18px; padding: 14px 17px; border: 1px solid var(--cc-color-e8e9f0); border-radius: 12px; background: var(--cc-color-white); }
+.attendance-overview-context { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.attendance-overview-context strong { overflow: hidden; max-width: 100%; color: var(--cc-color-30354b); font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
+.attendance-overview-context > span:last-child { color: var(--cc-color-81869a); font-size: 0.8125rem; }
+.attendance-overview-metrics { display: flex; gap: 7px; }
+.attendance-overview-metrics > div { display: grid; min-width: 58px; justify-items: center; gap: 2px; padding: 6px 8px; border-radius: 7px; background: var(--cc-color-f8f9fb); }
+.attendance-overview-metrics strong { color: var(--cc-color-353a50); font-size: 0.9375rem; }
+.attendance-overview-metrics span { color: var(--cc-color-858a9c); font-size: 0.6875rem; }
+.attendance-overview-metrics .metric-present { background: var(--cc-color-eff9f3); }
+.attendance-overview-metrics .metric-present strong { color: var(--cc-color-317b55); }
+.attendance-overview-metrics .metric-absent { background: var(--cc-color-fff4f5); }
+.attendance-overview-metrics .metric-absent strong { color: var(--cc-color-a34352); }
+.attendance-overview-metrics .metric-late { background: var(--cc-color-fff9ed); }
+.attendance-overview-metrics .metric-late strong { color: var(--cc-color-9a6c24); }
+.attendance-overview-metrics .metric-unmarked { background: var(--cc-color-fffaf4); }
+.attendance-overview-metrics .metric-unmarked strong { color: var(--cc-color-a46c25); }
+.attendance-overview > .button { justify-self: end; white-space: nowrap; }
+.attendance-overview-completion { color: var(--cc-color-81869a); font-size: 0.75rem; }
+.attendance-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 3px; border-bottom: 1px solid var(--cc-color-e9eaf1); }
+.attendance-tabs button { flex: none; padding: 11px 13px; border: 0; border-bottom: 2px solid var(--cc-color-transparent); background: var(--cc-color-transparent); color: var(--cc-color-777d91); font-size: 0.875rem; font-weight: 650; }
 .attendance-tabs button.active { border-bottom-color: var(--cc-color-6555d9); color: var(--cc-color-4d43a7); }
+.attendance-tabs button:hover { color: var(--cc-color-4d43a7); }
+.attendance-tabs button:focus-visible { outline: 2px solid var(--cc-color-6555d9); outline-offset: -2px; }
+.attendance-booklets { display: grid; gap: 15px; min-width: 0; }
+.attendance-booklets-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 19px 21px; border: 1px solid var(--cc-color-e8e9f0); border-radius: 12px; background: var(--cc-color-white); }
+.attendance-booklets-intro h2 { margin: 4px 0; color: var(--cc-color-30354b); font-size: 20px; }
+.attendance-booklets-intro p { margin: 4px 0 0; color: var(--cc-color-81869a); font-size: 0.875rem; line-height: 1.5; }
+.attendance-booklet-stats { display: flex; flex: none; gap: 9px; }
+.attendance-booklet-stats > div { display: grid; min-width: 98px; gap: 3px; padding: 9px 12px; border: 1px solid var(--cc-color-ececf3); border-radius: 9px; background: var(--cc-color-f8f9fb); }
+.attendance-booklet-stats strong { overflow: hidden; color: var(--cc-color-353a50); font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
+.attendance-booklet-stats span { color: var(--cc-color-858a9c); font-size: 0.75rem; }
+.attendance-booklet-card { padding: 0; overflow: hidden; }
+.attendance-booklet-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; padding: 15px 17px; border-bottom: 1px solid var(--cc-color-eff0f5); }
+.attendance-booklet-toolbar label { display: grid; width: min(320px, 100%); gap: 6px; color: var(--cc-color-555b70); font-size: 0.8125rem; font-weight: 700; }
+.attendance-booklet-toolbar input, .attendance-booklet-tutor select { min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--cc-color-e5e6ee); border-radius: 8px; background: var(--cc-color-white); color: var(--cc-color-42485e); font: inherit; }
+.attendance-booklet-year { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--cc-color-ececf3); border-radius: 8px; color: var(--cc-color-656b80); font-size: 0.8125rem; }
+.attendance-booklet-tutor { display: flex; align-items: center; gap: 7px; min-width: 300px; }
+.attendance-booklet-tutor select { width: min(230px, 100%); }
+.attendance-booklet-class small { display: block; margin-top: 3px; color: var(--cc-color-858a9c); font-size: 0.75rem; }
+.attendance-booklet-tutor .button { flex: none; min-height: 34px; padding: 0 9px; }
+.attendance-booklet-id { display: inline-flex; max-width: 100%; padding: 5px 8px; border: 1px solid var(--cc-color-dfe6f5); border-radius: 6px; background: var(--cc-color-f7f9ff); color: var(--cc-color-4d43a7); font-family: var(--font-mono, monospace); font-size: 0.75rem; overflow-wrap: anywhere; }
+.attendance-booklet-not-issued { color: var(--cc-color-858a9c); font-size: 0.8125rem; }
+.attendance-booklet-action-cell { text-align: right; white-space: nowrap; }
+.attendance-booklet-action-cell .button { min-height: 35px; }
+.attendance-booklet-footnote { display: flex; align-items: flex-start; gap: 8px; padding: 13px 17px; border-top: 1px solid var(--cc-color-eff0f5); color: var(--cc-color-81869a); font-size: 0.8125rem; line-height: 1.5; }
+.attendance-booklet-footnote svg { flex: none; margin-top: 1px; color: var(--cc-color-6555d9); }
+.attendance-booklet-warning { padding: 11px 14px; border: 1px solid var(--cc-color-f0dfbd); border-radius: 9px; background: var(--cc-color-fffaf0); color: var(--cc-color-79602d); font-size: 0.875rem; }
+.attendance-booklet-empty { display: grid; justify-items: center; gap: 8px; padding: 36px 20px; color: var(--cc-color-81869a); text-align: center; }
+.attendance-booklet-empty svg { color: var(--cc-color-6555d9); }
+.attendance-booklet-empty strong { color: var(--cc-color-454a5f); }
+.attendance-booklet-empty span { max-width: 420px; font-size: 0.875rem; line-height: 1.5; }
+.attendance-booklet-lookup { display: grid; gap: 15px; min-width: 0; }
+.attendance-booklet-search { display: grid; gap: 8px; padding: 16px 18px; }
+.attendance-booklet-search > label { color: var(--cc-color-555b70); font-size: 0.875rem; font-weight: 700; }
+.attendance-booklet-search > div { display: flex; gap: 9px; }
+.attendance-booklet-search input { width: min(520px, 100%); min-height: 40px; padding: 0 11px; border: 1px solid var(--cc-color-e5e6ee); border-radius: 8px; color: var(--cc-color-42485e); font: 0.875rem var(--font-mono, monospace); }
+.attendance-booklet-search .button { min-height: 40px; }
+.attendance-booklet-archive-cover { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 10px 15px; padding: 19px; }
+.attendance-booklet-archive-cover > img, .attendance-booklet-archive-mark { width: 58px; height: 58px; border-radius: 10px; object-fit: contain; }
+.attendance-booklet-archive-mark { display: grid; place-items: center; background: var(--cc-color-e7f2f3); color: var(--cc-color-087e83); font-size: 22px; font-weight: 750; }
+.attendance-booklet-archive-school .eyebrow { display: inline-flex; align-items: center; gap: 5px; }
+.attendance-booklet-archive-school h2 { margin: 3px 0; color: var(--cc-color-30354b); font-size: 20px; }
+.attendance-booklet-archive-school p { margin: 0; color: var(--cc-color-81869a); font-size: 0.875rem; }
+.attendance-booklet-archive-cover > .attendance-booklet-id { justify-self: end; }
+.attendance-booklet-archive-cover dl { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 8px 0 0; }
+.attendance-booklet-archive-cover dl > div { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--cc-color-ececf3); border-radius: 8px; background: var(--cc-color-f8f9fb); }
+.attendance-booklet-archive-cover dt { color: var(--cc-color-858a9c); font-size: 0.75rem; }
+.attendance-booklet-archive-cover dd { margin: 0; color: var(--cc-color-42485e); font-size: 0.875rem; font-weight: 650; }
+.attendance-booklet-archive-roster { padding: 0; overflow: hidden; }
+.attendance-booklet-archive-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--cc-color-eff0f5); }
+.attendance-booklet-archive-heading > div { display: grid; gap: 4px; }
+.attendance-booklet-archive-heading .eyebrow { display: inline-flex; align-items: center; gap: 5px; }
+.attendance-booklet-archive-heading h3, .attendance-booklet-archive-qr h3 { margin: 0; color: var(--cc-color-353a50); font-size: 1rem; }
+.attendance-booklet-archive-heading > strong { color: var(--cc-color-555b70); }
+.attendance-booklet-archive-empty { margin: 0; padding: 16px 18px; color: var(--cc-color-81869a); font-size: 0.875rem; }
+.attendance-booklet-archive-months { display: grid; gap: 12px; min-width: 0; }
+.attendance-booklet-month-card { min-width: 0; padding: 0; overflow: hidden; }
+.attendance-booklet-month-card > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 15px; border-bottom: 1px solid var(--cc-color-eff0f5); }
+.attendance-booklet-month-card > header > span { display: inline-flex; align-items: center; gap: 7px; color: var(--cc-color-42485e); font-size: 0.9375rem; font-weight: 700; }
+.attendance-booklet-month-card > header small { color: var(--cc-color-858a9c); font-size: 0.75rem; }
+.attendance-booklet-month-grid { min-width: 1120px !important; table-layout: fixed; }
+.attendance-booklet-month-grid th:first-child, .attendance-booklet-month-grid td:first-child { width: 38px; text-align: center; }
+.attendance-booklet-month-grid th:nth-child(2), .attendance-booklet-month-grid td:nth-child(2) { width: 170px; }
+.attendance-booklet-month-grid th:nth-child(3), .attendance-booklet-month-grid td:nth-child(3) { width: 100px; }
+.attendance-booklet-month-grid th:nth-child(n+4), .attendance-booklet-month-grid td:nth-child(n+4) { width: 27px; padding: 3px 1px; text-align: center; }
+.attendance-booklet-month-grid th:nth-child(n+4) { height: 42px; }
+.attendance-booklet-month-grid th:nth-child(n+4) strong, .attendance-booklet-month-grid th:nth-child(n+4) small { display: block; font-size: 0.6875rem; }
+.attendance-booklet-month-grid th:nth-child(n+4) small { color: var(--cc-color-858a9c); }
+.attendance-booklet-month-grid td:nth-child(n+4) { height: 24px; }
+.attendance-booklet-month-grid .attendance-booklet-weekend { background: #e0e4e8 !important; }
+.attendance-booklet-month-grid .attendance-booklet-offyear:not(.attendance-booklet-weekend) { background: #f2f3f4 !important; }
+.attendance-booklet-archive-qr { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px; }
+.attendance-booklet-archive-qr > div { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+.attendance-booklet-archive-qr .eyebrow { display: inline-flex; align-items: center; gap: 5px; }
+.attendance-booklet-archive-qr p { margin: 0; color: var(--cc-color-81869a); font-size: 0.875rem; }
+.attendance-booklet-archive-qr a { color: var(--cc-color-4d43a7); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.attendance-booklet-archive-qr > img { width: 125px; height: 125px; flex: none; }
 .attendance-setup-controls { flex-wrap: wrap; }
 .attendance-setup-controls .attendance-control-field { flex: 1 1 165px; width: auto; }
 .attendance-control-field > span, .attendance-report-filters label, .attendance-settings-grid label { color: var(--cc-color-555b70); font-size: 0.875rem; font-weight: 700; }
@@ -667,6 +761,8 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
   .attendance-setup-controls .attendance-control-field { flex-basis: 205px; }
   .attendance-report-filters { align-items: stretch; }
   .attendance-report-filters label { min-width: min(180px, 100%); }
+  .attendance-overview { grid-template-columns: minmax(0, 1fr) auto; }
+  .attendance-overview-metrics { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
 }
 @media (max-width: 680px) {
   .duty-roster-intro { align-items: stretch; flex-direction: column; }
@@ -675,6 +771,25 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
   .duty-roster-fields .duty-notes-field { grid-column: 1 / -1; }
   .attendance-tabs { margin-right: -3px; }
   .attendance-tabs button { padding: 9px 10px; font-size: 0.875rem; }
+  .attendance-overview { grid-template-columns: 1fr; gap: 10px; padding: 12px; }
+  .attendance-overview-metrics { grid-column: auto; grid-row: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .attendance-overview-metrics > div { min-width: 0; padding: 5px 2px; }
+  .attendance-overview > .button { width: 100%; justify-content: space-between; }
+  .attendance-booklets-intro, .attendance-booklet-toolbar { align-items: stretch; flex-direction: column; }
+  .attendance-booklet-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .attendance-booklet-stats > div { min-width: 0; padding: 8px; }
+  .attendance-booklet-tutor { min-width: 0; align-items: stretch; flex-direction: column; }
+  .attendance-booklet-tutor select { width: 100%; }
+  .attendance-booklet-tutor .button { justify-content: center; }
+  .attendance-booklet-action-cell { text-align: left; }
+  .attendance-booklet-action-cell .button { white-space: nowrap; }
+  .attendance-booklet-search > div { align-items: stretch; flex-direction: column; }
+  .attendance-booklet-search input { width: 100%; }
+  .attendance-booklet-archive-cover { grid-template-columns: 48px minmax(0, 1fr); padding: 14px; }
+  .attendance-booklet-archive-cover > img, .attendance-booklet-archive-mark { width: 48px; height: 48px; }
+  .attendance-booklet-archive-cover > .attendance-booklet-id { grid-column: 1 / -1; justify-self: start; }
+  .attendance-booklet-archive-cover dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .attendance-booklet-archive-qr { align-items: flex-start; flex-direction: column; }
   .attendance-session-banner, .attendance-report-toolbar, .attendance-form-footer { align-items: flex-start; flex-direction: column; }
   .attendance-sync-queue-heading { align-items: flex-start; flex-direction: column; }
   .attendance-sync-queue li { align-items: flex-start; flex-direction: column; gap: 3px; }

@@ -44,6 +44,7 @@ export interface SchoolClass {
   name: string;
   grade_level: string | null;
   academic_year_id: string | null;
+  tutor_teacher_id?: string | null;
   created_at: string;
 }
 

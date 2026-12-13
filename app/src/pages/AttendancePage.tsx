@@ -8,13 +8,15 @@ import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import { AttendanceOperationsPanel } from './AttendanceOperationsPanel';
+import { AttendanceBookletsTab } from './AttendanceBookletsTab';
+import { AttendanceBookletLookupTab } from './AttendanceBookletLookupTab';
 import type { SchoolClass } from '../types/database';
 
 type Status = 'present' | 'absent' | 'late' | 'excused';
 type SessionType = 'daily' | 'morning' | 'afternoon' | 'lesson';
 type SessionState = 'open' | 'submitted' | 'closed';
 type AbsenceCategory = 'unexplained' | 'medical' | 'authorized' | 'other';
-type Tab = 'register' | 'history' | 'reports' | 'explanations' | 'settings' | 'my-attendance' | 'advanced';
+type Tab = 'register' | 'history' | 'reports' | 'booklets' | 'booklet-lookup' | 'explanations' | 'settings' | 'my-attendance' | 'advanced';
 
 interface RosterStudent {
   id: string;
@@ -261,6 +263,7 @@ export function AttendancePage() {
     && (selectedClass.academic_year_id ? year.id === selectedClass.academic_year_id : date >= year.start_date && date <= year.end_date));
   const relevantTerms = terms.filter((term) => term.academic_year_id === yearId && date >= term.start_date && date <= term.end_date);
   const unmarkedCount = students.filter((student) => !student.status).length;
+  const markedCount = students.length - unmarkedCount;
   const counts = useMemo(() => ({
     present: students.filter((student) => student.status === 'present').length,
     absent: students.filter((student) => student.status === 'absent').length,
@@ -353,7 +356,7 @@ export function AttendancePage() {
       const client = requireSupabase();
       const [classResult, yearResult, termResult, statusResult, settingsResult] = await Promise.all([
         client.from('school_classes')
-          .select('id,school_id,name,grade_level,academic_year_id,calendar_id,created_at')
+          .select('id,school_id,name,grade_level,academic_year_id,calendar_id,tutor_teacher_id,created_at')
           .eq('school_id', schoolId).order('name'),
         client.from('academic_years')
           .select('id,name,calendar_id,start_date,end_date')
@@ -388,6 +391,12 @@ export function AttendancePage() {
           : { data: [], error: null };
         if (substituteError) throw substituteError;
         const assignedIds = new Set((assignmentRows ?? []).map((row) => row.class_id));
+        const teacherIdsSet = new Set(teacherIds);
+        for (const schoolClass of allowedClasses) {
+          if (schoolClass.tutor_teacher_id && teacherIdsSet.has(schoolClass.tutor_teacher_id)) {
+            assignedIds.add(schoolClass.id);
+          }
+        }
         for (const item of substituteRows ?? []) {
           const session = item.session as { class_id: string } | { class_id: string }[] | null;
           const classId = Array.isArray(session) ? session[0]?.class_id : session?.class_id;
@@ -1049,6 +1058,8 @@ export function AttendancePage() {
       { id: 'register', label: 'Take attendance' },
       { id: 'history', label: 'History' },
       { id: 'reports', label: 'Reports' },
+      ...(canManage ? [{ id: 'booklets' as const, label: 'Attendance booklets' }] : []),
+      ...(canManage ? [{ id: 'booklet-lookup' as const, label: 'Booklet lookup' }] : []),
       { id: 'advanced', label: 'Advanced operations' },
       { id: 'explanations', label: 'Absence explanations' },
       ...(canManage ? [{ id: 'settings' as const, label: 'Attendance setup' }] : []),
@@ -1068,8 +1079,24 @@ export function AttendancePage() {
           : role === 'parent'
             ? 'Review attendance for your linked children and contact the school about a possible mistake.'
             : 'Record, review, and report attendance for your school community.'}</p></div>
-        {canRecord && <span className="date-chip"><ClipboardCheck size={16} />{counts.present} present · {unmarkedCount} unmarked</span>}
       </div>
+      {canRecord && <section className="attendance-overview" aria-label="Selected register overview">
+        <div className="attendance-overview-context">
+          <span className="eyebrow">Selected register</span>
+          <strong>{selectedClass?.name ?? 'Choose a class'}</strong>
+          <span>{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · {sessionTypes.find((item) => item.value === sessionType)?.label}</span>
+        </div>
+        <div className="attendance-overview-metrics">
+          <div><strong>{students.length}</strong><span>Roster</span></div>
+          <div className="metric-present"><strong>{counts.present}</strong><span>Present</span></div>
+          <div className="metric-absent"><strong>{counts.absent}</strong><span>Absent</span></div>
+          <div className="metric-late"><strong>{counts.late}</strong><span>Late</span></div>
+          <div className={unmarkedCount ? 'metric-unmarked' : ''}><strong>{unmarkedCount}</strong><span>Unmarked</span></div>
+        </div>
+        <button type="button" className="button button-quiet" onClick={() => setTab('register')}>
+          <ClipboardCheck size={15} />Open register <span className="attendance-overview-completion">{markedCount}/{students.length} marked</span>
+        </button>
+      </section>}
       <div className="attendance-tabs" role="tablist" aria-label="Attendance sections">
         {pageTabs.map((item) => <button type="button" key={item.id} role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.label}</button>)}
       </div>
@@ -1193,6 +1220,9 @@ export function AttendancePage() {
           return <tr key={`${record.session_id}:${record.student_id}:${index}`}><td>{student ? `${student.first_name} ${student.last_name}` : 'Student'}</td><td>{student?.student_number}</td><td>{relation(itemSession?.school_class)?.name ?? '—'}</td><td>{itemSession?.attendance_date}</td><td>{itemSession?.session_type}</td><td>{statusSettings.find((item) => item.status === record.status)?.label ?? record.status}</td><td>{record.status === 'absent' || record.status === 'excused' ? `${record.absence_category}${record.absence_reason ? ` · ${record.absence_reason}` : ''}` : '—'}</td><td>{record.arrival_time?.slice(0, 5) ?? '—'}</td></tr>;
         })}</tbody></table></div>
       </section>}
+
+      {canManage && tab === 'booklets' && schoolId && <AttendanceBookletsTab schoolId={schoolId} />}
+      {canManage && tab === 'booklet-lookup' && <AttendanceBookletLookupTab />}
 
       {canRecord && tab === 'explanations' && <section className="content-card attendance-explanations-card">
         <div className="attendance-table-heading"><div><span className="eyebrow">Parent and guardian submissions</span><h2>Absence explanations awaiting review</h2></div></div>
