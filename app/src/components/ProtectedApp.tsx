@@ -45,7 +45,6 @@ import { LibraryPage, PublicLibraryBookPage } from '../pages/LibraryPage';
 import { HealthPage } from '../pages/HealthPage';
 import { VisitorsPage } from '../pages/VisitorsPage';
 import { MobileInstallPage } from '../pages/MobileInstallPage';
-import { AutomationsPage } from '../pages/AutomationsPage';
 import { AnnouncementsPage } from '../pages/AnnouncementsPage';
 import { ReportsPage } from '../pages/ReportsPage';
 import { TransportPage } from '../pages/TransportPage';
@@ -272,7 +271,6 @@ export function ProtectedApp() {
           <Route path="/staff" element={<StaffManagementPage />} />
           <Route path="/website-management" element={<WebsiteManagementPage />} />
           <Route path="/admin-workflows" element={<AdministrativeWorkflowsPage />} />
-          <Route path="/automations" element={<AutomationsPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/transport" element={<TransportPage />} />
           <Route path="/facilities" element={<FacilitiesPage />} />

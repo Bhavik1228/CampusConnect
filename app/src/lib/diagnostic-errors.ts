@@ -25,7 +25,6 @@ const features: DiagnosticFeature[] = [
   { key: 'courses-lessons', code: 'CRS', name: 'Courses and lessons', path: '/courses-lessons' },
   { key: 'learning', code: 'LRN', name: 'Learning and assessments', path: '/learning' },
   { key: 'messaging', code: 'MSG', name: 'Messaging', path: '/messaging' },
-  { key: 'automations', code: 'AUT', name: 'Automations', path: '/automations' },
   { key: 'setup-health', code: 'SET', name: 'Setup and data health', path: '/setup-health' },
   { key: 'permissions', code: 'PER', name: 'Roles and permissions', path: '/permissions' },
   { key: 'audit-log', code: 'AUD', name: 'Audit log', path: '/audit-log' },

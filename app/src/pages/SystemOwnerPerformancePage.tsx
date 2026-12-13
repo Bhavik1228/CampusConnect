@@ -52,7 +52,7 @@ const appPages = [
   '/dashboard', '/behaviour/report/00000000-0000-4000-8000-000000000000', '/behaviour/my',
   '/students', '/guardian-contact-verification', '/parent-access', '/admissions',
   '/admissions/scheduling', '/teachers', '/staff', '/website-management', '/admin-workflows',
-  '/automations', '/classes', '/subjects', '/timetable', '/academic-calendar', '/attendance',
+  '/classes', '/subjects', '/timetable', '/academic-calendar', '/attendance',
   '/learning', '/curriculum-intelligence', '/past-paper-pipeline', '/courses-lessons',
   '/learning-materials', '/library', '/health', '/health/report/00000000-0000-4000-8000-000000000000',
   '/behaviour', '/visitors', '/visitors/verify/00000000-0000-4000-8000-000000000000',

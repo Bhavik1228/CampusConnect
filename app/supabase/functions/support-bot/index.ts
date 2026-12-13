@@ -24,7 +24,6 @@ const moduleSettingsColumns: Record<string, string> = {
   calendar: 'module_calendar',
   health: 'module_health',
   visitors: 'module_visitors',
-  automations: 'module_automations',
 };
 const supportFeatures: Record<string, { name: string; category: string; module: string | null; maintenanceModule?: string; route: string }> = {
   APL: { name: 'Academic planning', category: 'academics', module: 'academics', route: '/academic-planning' },
@@ -45,7 +44,6 @@ const supportFeatures: Record<string, { name: string; category: string; module: 
   CRS: { name: 'Courses and lessons', category: 'academics', module: 'learning', route: '/courses-lessons' },
   LRN: { name: 'Learning and assessments', category: 'academics', module: 'learning', route: '/learning' },
   MSG: { name: 'Messaging', category: 'other', module: 'messaging', route: '/messaging' },
-  AUT: { name: 'Automations', category: 'academics', module: 'automations', maintenanceModule: 'communication', route: '/automations' },
   SET: { name: 'Setup and data health', category: 'academics', module: null, route: '/setup-health' },
   PER: { name: 'Roles and permissions', category: 'account_access', module: null, route: '/permissions' },
   CFG: { name: 'School settings', category: 'other', module: null, route: '/settings' },
@@ -108,7 +106,6 @@ const questionGuides: Array<{ keywords: string[]; feature: string; answer: strin
   { keywords: ['health', 'nurse', 'medical'], feature: 'HLT', answer: 'Student health records are restricted to authorized healthcare roles and school administrators. A permission error prevents the record from being opened or changed.', steps: ['Confirm that you are in the correct school workspace.', 'Ask the school administrator to verify your health-module access.', 'Do not include student medical details in a general support question.'] },
   { keywords: ['visitor', 'check in', 'check-in', 'visitor badge'], feature: 'VIS', answer: 'Visitor check-in records and badges are managed by the school visitor workspace. The feature may be disabled or restricted to designated school staff.', steps: ['Confirm the visitor is not already checked in.', 'Refresh the visitor record before changing its status.', 'Ask a school administrator to verify visitor-module access if the action is unavailable.'] },
   { keywords: ['file', 'upload', 'learning material', 'resource'], feature: 'LMT', answer: 'Learning-material uploads use school/class visibility rules and the configured storage connection. A failed upload is not complete until the app confirms it.', steps: ['Confirm the file type and size are supported.', 'Check your connection and retry the upload once.', 'Ask a school administrator to verify school storage configuration if it fails again.'] },
-  { keywords: ['automation', 'workflow', 'trigger'], feature: 'AUT', answer: 'School automations run only for enabled workflows, permitted roles, and supported event triggers. A test run checks configuration without sending or publishing actions.', steps: ['Open Automations and confirm the workflow is enabled.', 'Run “Test configuration” to inspect its conditions without performing actions.', 'Check run history for the failed step and retry after correcting its configuration.'] },
   { keywords: ['login', 'password', 'account', 'session', 'sign in', 'access'], feature: 'SEC', answer: 'Access issues are often caused by an expired sign-in session, the wrong active school, or a role that does not permit the action.', steps: ['The bot can refresh your sign-in and school membership safely.', 'If your role still cannot access the action, a school administrator must change the permission.'] },
   { keywords: ['message', 'messaging', 'notification', 'announcement'], feature: 'MSG', answer: 'Messages and notifications are scoped to your account and school. Delivery can also depend on school communication settings and enabled channels.', steps: ['Refresh the message list and confirm the intended recipients.', 'Check with a school administrator if the communication feature is disabled.', 'Retry once; report the error code if it persists.'] },
   { keywords: ['staff', 'teacher', 'employee'], feature: 'STF', answer: 'Staff records and invitations require the appropriate school-administrator permissions and a unique account or employee number.', steps: ['Confirm the staff member does not already have a school account or duplicate employee number.', 'Ask a school administrator to verify your role.', 'Retry after refreshing the staff page.'] },

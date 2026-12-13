@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
-import { AttendanceAutomationPanel } from './AttendanceAutomationPanel';
+import { AttendanceOperationsPanel } from './AttendanceOperationsPanel';
 import type { SchoolClass } from '../types/database';
 
 type Status = 'present' | 'absent' | 'late' | 'excused';
@@ -1049,7 +1049,7 @@ export function AttendancePage() {
       { id: 'register', label: 'Take attendance' },
       { id: 'history', label: 'History' },
       { id: 'reports', label: 'Reports' },
-      { id: 'advanced', label: 'Automation & workflows' },
+      { id: 'advanced', label: 'Advanced operations' },
       { id: 'explanations', label: 'Absence explanations' },
       ...(canManage ? [{ id: 'settings' as const, label: 'Attendance setup' }] : []),
     ]
@@ -1202,7 +1202,7 @@ export function AttendancePage() {
         })}</tbody></table></div> : <EmptyState title="No explanations awaiting review" detail="Parent-submitted absence explanations will appear here." />}
       </section>}
 
-      {tab === 'advanced' && schoolId && user && role && role !== 'system_admin' && <AttendanceAutomationPanel
+      {tab === 'advanced' && schoolId && user && role && role !== 'system_admin' && <AttendanceOperationsPanel
         schoolId={schoolId}
         userId={user.id}
         role={role}
@@ -1217,7 +1217,7 @@ export function AttendancePage() {
         <label className="attendance-setting-check"><input type="checkbox" checked={parentExplanationsEnabled} onChange={(event) => setParentExplanationsEnabled(event.target.checked)} />Accept parent and guardian absence explanations</label>
         <label className="attendance-setting-check"><input type="checkbox" checked={notifyAbsence} onChange={(event) => setNotifyAbsence(event.target.checked)} />Send in-app notifications to linked students and guardians when marked absent</label>
         <label className="attendance-setting-check"><input type="checkbox" checked={notifyLate} onChange={(event) => setNotifyLate(event.target.checked)} />Send in-app notifications to linked students and guardians when marked late</label>
-        <h3>Attendance automation and calculations</h3>
+        <h3>Attendance calculations</h3>
         <div className="attendance-settings-grid">
           <label>Attendance target (%)<input type="number" min="0" max="100" step="0.1" value={attendanceTarget} onChange={(event) => setAttendanceTarget(event.target.value)} required /></label>
           <label>Warning threshold (%)<input type="number" min="0" max="100" step="0.1" value={attendanceWarning} onChange={(event) => setAttendanceWarning(event.target.value)} required /></label>

@@ -47,7 +47,7 @@ begin
         when split_part(event.route, '/', 2) = 'library' then 'Library'
         when split_part(event.route, '/', 2) in ('behaviour', 'health', 'visitors') then 'Student wellbeing & campus'
         when split_part(event.route, '/', 2) in ('messaging', 'family-communications', 'support') then 'Communication & support'
-        when split_part(event.route, '/', 2) in ('settings', 'permissions', 'automations', 'website-management', 'admin-workflows', 'school-data', 'setup-health', 'audit-log') then 'School administration'
+        when split_part(event.route, '/', 2) in ('settings', 'permissions', 'website-management', 'admin-workflows', 'school-data', 'setup-health', 'audit-log') then 'School administration'
         when split_part(event.route, '/', 2) = 'dashboard' then 'School overview'
         else 'Other observed pages'
       end as module_name
@@ -68,7 +68,7 @@ begin
         when split_part(event.route, '/', 2) = 'library' then 'Library'
         when split_part(event.route, '/', 2) in ('behaviour', 'health', 'visitors') then 'Student wellbeing & campus'
         when split_part(event.route, '/', 2) in ('messaging', 'family-communications', 'support') then 'Communication & support'
-        when split_part(event.route, '/', 2) in ('settings', 'permissions', 'automations', 'website-management', 'admin-workflows', 'school-data', 'setup-health', 'audit-log') then 'School administration'
+        when split_part(event.route, '/', 2) in ('settings', 'permissions', 'website-management', 'admin-workflows', 'school-data', 'setup-health', 'audit-log') then 'School administration'
         when split_part(event.route, '/', 2) = 'dashboard' then 'School overview'
         else 'Other observed pages'
       end as module_name,

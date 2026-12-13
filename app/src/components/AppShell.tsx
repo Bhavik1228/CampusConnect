@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity, BookCopy, BookMarked, BookOpenCheck, BookOpenText, CalendarDays, Check, ChevronDown, ClipboardList, Workflow, Globe,
+  Activity, BookCopy, BookMarked, BookOpenCheck, BookOpenText, CalendarDays, Check, ChevronDown, ClipboardList, Globe,
   ChevronLeft, ClipboardCheck, GraduationCap, LayoutDashboard, LogOut, Menu,
   Settings, UsersRound, X, CalendarClock, CircleDollarSign, UserRoundPlus,
   Award, BellRing, BriefcaseBusiness, Building2, FileStack, FileText, HeartPulse, ClipboardPlus, Search, Library, Truck, Wallet, ShieldAlert, Headphones,
@@ -85,7 +85,6 @@ const navigation: NavigationGroup[] = [
   { id: 'administration', title: 'Administration', icon: Settings, items: [
     { to: '/school-data', label: 'School data dashboard', icon: Activity, roles: ['school_admin', 'academic_coordinator', 'auditor'] },
     { to: '/setup-health', label: 'Setup & data health', icon: Activity, roles: ['school_admin', 'academic_coordinator'] },
-    { to: '/automations', label: 'Automations', icon: Workflow, roles: ['school_admin', 'academic_coordinator'], module: 'module_automations' },
     { to: '/reports', label: 'Reports', icon: FileText, roles: ['school_admin', 'academic_coordinator', 'auditor'], module: 'module_reports' },
     { to: '/permissions', label: 'Roles & permissions', icon: ShieldCheck, roles: ['school_admin'] },
     { to: '/audit-log', label: 'Audit log', icon: ShieldCheck, roles: ['school_admin', 'auditor', 'compliance_audit_officer'] },
@@ -146,7 +145,6 @@ const pageNames: Record<string, string> = {
   '/permissions': 'Roles & permissions',
   '/setup-health': 'Setup & Data Health',
   '/academic-planning': 'Academic planning',
-  '/automations': 'Automations',
   '/messaging': 'Messages', '/audit-log': 'Audit log', '/behaviour': 'Behaviour management',
   '/behaviour/my': 'My behaviour',
   '/my-profile': 'My profile',
@@ -240,7 +238,6 @@ export function AppShell() {
     '/grades-results': 'module_assessment_results',
     '/finance': 'module_finance',
     '/accounting-staff': 'module_finance',
-    '/automations': 'module_automations',
     '/messaging': 'module_messaging',
     '/family-communications': 'module_messaging',
     '/library': 'module_library',
@@ -255,7 +252,6 @@ export function AppShell() {
     '/teachers': 'staff',
     '/website-management': 'website',
     '/admin-workflows': 'administrative_workflows',
-    '/automations': 'academics',
     '/classes': 'academics',
     '/subjects': 'academics',
     '/academic-calendar': 'academics',
@@ -293,7 +289,6 @@ export function AppShell() {
     '/grades-results': 'grades',
     '/finance': 'finance',
     '/accounting-staff': 'finance',
-    '/automations': 'communication',
     '/messaging': 'messaging',
     '/family-communications': 'messaging',
     '/library': 'library',
@@ -438,7 +433,7 @@ export function AppShell() {
           isRestrictedRole
             ? client.rpc(isHealthcareRole ? 'health_access_enabled' : 'visitor_access_enabled', { target_school: activeMembership.school_id })
             : client.from('school_module_settings')
-              .select('module_admissions,module_attendance,module_timetable,module_learning,module_assignments,module_assessment_results,module_finance,module_messaging,module_library,module_health,module_visitors,module_automations')
+              .select('module_admissions,module_attendance,module_timetable,module_learning,module_assignments,module_assessment_results,module_finance,module_messaging,module_library,module_health,module_visitors')
               .eq('school_id', activeMembership.school_id)
               .maybeSingle(),
           client.rpc('platform_maintenance_status', {

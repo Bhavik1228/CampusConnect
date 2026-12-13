@@ -616,38 +616,6 @@ Accounts Payable Officer is available as a restricted core role; supplier-payabl
 - [ ] Parent-teacher meeting scheduling.
 - [ ] Scheduled reminders and event notifications.
 
-## 22. Automations Module
-
-### 22.1 Workflow management
-- [ ] Create, edit, duplicate and delete workflows.
-- [ ] Enable, pause and resume workflows.
-- [ ] Categorise and search workflows.
-- [ ] Track workflow status.
-- [ ] Validate workflows before activation.
-- [ ] Display last and next execution times.
-- [ ] Prevent duplicate or conflicting workflows.
-
-### 22.2 Triggers, conditions and actions
-- [ ] Scheduled and recurring triggers.
-- [ ] Supported record-created and record-updated triggers.
-- [ ] Date and status-change triggers.
-- [ ] Supported attendance, assignment, assessment, fee and admissions triggers.
-- [ ] AND/OR conditions.
-- [ ] Field, status, date and numeric conditions.
-- [ ] In-app notification actions.
-- [ ] Administrative task creation.
-- [ ] Permitted record updates.
-- [ ] Multiple supported actions in sequence.
-- [ ] Dry-run mode.
-- [ ] Server-side execution, idempotency and retry protection.
-
-### 22.3 Preset automation templates
-- [ ] Attendance Submission Reminder.
-- [ ] Low Attendance Alert.
-- [ ] Assignment Deadline Reminder.
-- [ ] Missing Marks Reminder.
-- [ ] Overdue Fees Follow-up.
-- [ ] Payment Recorded Notification.
 - [ ] Overdue Library Book.
 - [ ] New Admission Application.
 - [ ] Pending Application Reminder.
@@ -820,7 +788,6 @@ Accounts Payable Officer is available as a restricted core role; supplier-payabl
 2. Admissions management
 3. Accounting and fees management
 4. Maintenance mode
-5. Automations module
 6. Document and PDF management
 7. Templates library
 8. School website management

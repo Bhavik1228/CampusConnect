@@ -9,7 +9,7 @@ import type { AppRole } from '../types/database';
 
 type Role = AppRole;
 type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
-type PanelTab = 'automation' | 'risk' | 'leave' | 'analytics' | 'operations';
+type PanelTab = 'operations' | 'risk' | 'leave' | 'analytics';
 
 interface Props {
   schoolId: string;
@@ -169,10 +169,10 @@ function isManageRole(role: Role) {
   return role === 'school_admin' || role === 'academic_coordinator';
 }
 
-export function AttendanceAutomationPanel({ schoolId, userId, role, active, classes }: Props) {
+export function AttendanceOperationsPanel({ schoolId, userId, role, active, classes }: Props) {
   const manager = isManageRole(role);
   const family = role === 'parent' || role === 'student';
-  const [tab, setTab] = useState<PanelTab>('automation');
+  const [tab, setTab] = useState<PanelTab>('operations');
   const [riskTypeFilter, setRiskTypeFilter] = useState('');
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [leaveRows, setLeaveRows] = useState<LeaveRow[]>([]);
@@ -773,7 +773,7 @@ export function AttendanceAutomationPanel({ schoolId, userId, role, active, clas
 
   const panelTabs: { id: PanelTab; label: string }[] = manager || role === 'teacher'
     ? [
-      { id: 'automation', label: 'Automation & follow-up' },
+      { id: 'operations', label: 'Operations & follow-up' },
       { id: 'risk', label: 'Attendance risk' },
       { id: 'leave', label: 'Leave requests' },
       { id: 'analytics', label: 'Analytics' },
@@ -792,7 +792,7 @@ export function AttendanceAutomationPanel({ schoolId, userId, role, active, clas
       {error && <ErrorState message={error} />}
       {notice && <div className="attendance-advanced-message success" role="status">{notice}</div>}
 
-      {tab === 'automation' && (manager || role === 'teacher') && <>
+      {tab === 'operations' && (manager || role === 'teacher') && <>
         <div className="attendance-report-summary">
           <div><strong>{todaySessions.length}</strong><span>Registers today</span></div>
           <div><strong>{unsubmittedToday}</strong><span>Not submitted</span></div>
