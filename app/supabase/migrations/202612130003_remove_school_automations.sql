@@ -27,6 +27,9 @@ begin
 end;
 $$;
 
+drop table if exists public.school_automation_runs cascade;
+drop table if exists public.school_automations cascade;
+
 drop function if exists public.execute_school_automation(uuid, boolean, uuid, text);
 drop function if exists public.run_school_automation(uuid, boolean);
 drop function if exists public.run_due_school_automations();
@@ -37,9 +40,6 @@ drop function if exists public.next_school_automation_run(uuid, jsonb, timestamp
 drop function if exists public.set_school_automation_schedule();
 drop function if exists public.is_school_automation_manager(uuid);
 drop function if exists public.can_manage_school_automation(uuid);
-
-drop table if exists public.school_automation_runs cascade;
-drop table if exists public.school_automations cascade;
 
 alter table public.school_module_settings
   drop column if exists module_automations;

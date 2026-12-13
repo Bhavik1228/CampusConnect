@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Plus, Trash2,
 } from 'lucide-react';
@@ -6,10 +6,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 
-type CalendarTab = 'years' | 'weeks' | 'bell' | 'dates' | 'exceptions';
+type CalendarTab = 'years' | 'weeks' | 'bell' | 'dates';
 type DateType = 'public_holiday' | 'closure' | 'examination' | 'activity' | 'special';
-type OverrideAction = 'add' | 'replace' | 'cancel';
-type Relation<T> = T | T[] | null;
 
 interface AcademicCalendar {
   id: string;
@@ -81,51 +79,7 @@ interface CalendarDate {
   lessons_allowed: boolean;
   academic_year_id: string | null;
 }
-interface Schedule {
-  id: string;
-  name: string;
-  status: 'draft' | 'published' | 'archived';
-  calendar_id: string;
-  academic_year_id: string | null;
-  week_pattern_id: string;
-  bell_schedule_id: string | null;
-  cycle_weeks: number;
-}
-interface TimetableEntry {
-  id: string;
-  schedule_id: string;
-  cycle_week: number;
-  entry_type: 'lesson' | 'registration' | 'break' | 'lunch' | 'other';
-  class_id: string | null;
-  subject_id: string | null;
-  teacher_id: string | null;
-  day_of_week: number;
-  starts_at: string;
-  ends_at: string;
-  room: string | null;
-  label: string | null;
-  class: Relation<{ name: string }>;
-  subject: Relation<{ name: string }>;
-  teacher: Relation<{ first_name: string; last_name: string }>;
-}
-interface DateOverride {
-  id: string;
-  schedule_id: string;
-  event_date: string;
-  action: OverrideAction;
-  original_entry_id: string | null;
-  entry_type: TimetableEntry['entry_type'];
-  class_id: string | null;
-  subject_id: string | null;
-  teacher_id: string | null;
-  starts_at: string | null;
-  ends_at: string | null;
-  room: string | null;
-  label: string | null;
-}
-interface SchoolClass { id: string; name: string }
 interface Subject { id: string; name: string }
-interface Teacher { id: string; first_name: string; last_name: string }
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const calendarTabs: { id: CalendarTab; label: string }[] = [
@@ -133,7 +87,6 @@ const calendarTabs: { id: CalendarTab; label: string }[] = [
   { id: 'weeks', label: 'Teaching weeks & days' },
   { id: 'bell', label: 'Periods & bell schedules' },
   { id: 'dates', label: 'Holidays & special dates' },
-  { id: 'exceptions', label: 'Timetable exceptions' },
 ];
 const dateTypeLabels: Record<DateType, string> = {
   public_holiday: 'Public holiday',
@@ -142,10 +95,6 @@ const dateTypeLabels: Record<DateType, string> = {
   activity: 'Activity day',
   special: 'Special day',
 };
-
-function relation<T>(value: Relation<T> | undefined): T | null {
-  return Array.isArray(value) ? value[0] ?? null : value ?? null;
-}
 
 function localDateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -189,12 +138,7 @@ export function AcademicCalendarPage() {
   const [bellPeriodSubjects, setBellPeriodSubjects] = useState<BellPeriodSubject[]>([]);
   const [bellScheduleId, setBellScheduleId] = useState('');
   const [calendarDates, setCalendarDates] = useState<CalendarDate[]>([]);
-  const [schedules, setSchedules] = useState<Schedule[]>([]);
-  const [entries, setEntries] = useState<TimetableEntry[]>([]);
-  const [overrides, setOverrides] = useState<DateOverride[]>([]);
-  const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [selectedDate, setSelectedDate] = useState(today);
   const [month, setMonth] = useState(() => new Date().getMonth());
   const [year, setYear] = useState(() => new Date().getFullYear());
@@ -204,7 +148,6 @@ export function AcademicCalendarPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showCalendarForm, setShowCalendarForm] = useState(false);
-  const [showOverrideForm, setShowOverrideForm] = useState(false);
 
   const [calendarName, setCalendarName] = useState('');
   const [divisionName, setDivisionName] = useState('');
@@ -240,17 +183,6 @@ export function AcademicCalendarPage() {
   const [dateDescription, setDateDescription] = useState('');
   const [dateLessonsAllowed, setDateLessonsAllowed] = useState(false);
   const [dateYearId, setDateYearId] = useState('');
-  const [overrideScheduleId, setOverrideScheduleId] = useState('');
-  const [overrideAction, setOverrideAction] = useState<OverrideAction>('cancel');
-  const [overrideEntryId, setOverrideEntryId] = useState('');
-  const [overrideClassId, setOverrideClassId] = useState('');
-  const [overrideSubjectId, setOverrideSubjectId] = useState('');
-  const [overrideTeacherId, setOverrideTeacherId] = useState('');
-  const [overrideType, setOverrideType] = useState<TimetableEntry['entry_type']>('lesson');
-  const [overrideStart, setOverrideStart] = useState('09:00');
-  const [overrideEnd, setOverrideEnd] = useState('10:00');
-  const [overrideRoom, setOverrideRoom] = useState('');
-  const [overrideLabel, setOverrideLabel] = useState('');
 
   const refresh = useCallback(async () => {
     if (!schoolId) return;
@@ -276,27 +208,21 @@ export function AcademicCalendarPage() {
         setBellPeriods([]);
         setBellPeriodSubjects([]);
         setCalendarDates([]);
-        setSchedules([]);
-        setEntries([]);
-        setOverrides([]);
         return;
       }
       if (targetCalendarId !== calendarId) setCalendarId(targetCalendarId);
       const firstDay = `${year}-01-01`;
       const lastDay = `${year}-12-31`;
-      const [yearResult, termResult, patternResult, weekResult, bellScheduleResult, dateResult, scheduleResult, classResult, subjectResult, teacherResult] = await Promise.all([
+      const [yearResult, termResult, patternResult, weekResult, bellScheduleResult, dateResult, subjectResult] = await Promise.all([
         client.from('academic_years').select('id,name,start_date,end_date,is_current,calendar_id').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('start_date', { ascending: false }),
         client.from('terms').select('id,name,start_date,end_date,academic_year_id').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('start_date'),
         client.from('academic_calendar_week_patterns').select('id,name,calendar_id').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('name'),
         client.from('academic_calendar_weeks').select('id,week_number,starts_on,ends_on,pattern_id,cycle_week').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('week_number'),
         client.from('academic_bell_schedules').select('id,name,week_pattern_id,cycle_weeks').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('name'),
         client.from('academic_calendar_dates').select('id,event_date,title,description,date_type,lessons_allowed,academic_year_id').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).gte('event_date', firstDay).lte('event_date', lastDay).order('event_date'),
-        client.from('timetable_schedules').select('id,name,status,calendar_id,academic_year_id,week_pattern_id,bell_schedule_id,cycle_weeks').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('updated_at', { ascending: false }),
-        client.from('school_classes').select('id,name').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('name'),
         client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
-        client.from('teacher_profiles').select('id,first_name,last_name').eq('school_id', schoolId).eq('status', 'active').order('last_name'),
       ]);
-      const failed = [yearResult.error, termResult.error, patternResult.error, weekResult.error, bellScheduleResult.error, dateResult.error, scheduleResult.error, classResult.error, subjectResult.error, teacherResult.error].find(Boolean);
+      const failed = [yearResult.error, termResult.error, patternResult.error, weekResult.error, bellScheduleResult.error, dateResult.error, subjectResult.error].find(Boolean);
       if (failed) throw failed;
       const yearList = (yearResult.data ?? []) as AcademicYear[];
       const patternList = (patternResult.data ?? []) as WeekPattern[];
@@ -321,7 +247,6 @@ export function AcademicCalendarPage() {
           .in('period_id', bellPeriodIds)
         : { data: [], error: null };
       if (bellSubjectResult.error) throw bellSubjectResult.error;
-      const scheduleList = (scheduleResult.data ?? []) as Schedule[];
       setYears(yearList);
       setTerms((termResult.data ?? []) as AcademicTerm[]);
       setPatterns(patternList);
@@ -330,10 +255,7 @@ export function AcademicCalendarPage() {
       setBellPeriods(bellPeriodList);
       setBellPeriodSubjects((bellSubjectResult.data ?? []) as BellPeriodSubject[]);
       setCalendarDates((dateResult.data ?? []) as CalendarDate[]);
-      setSchedules(scheduleList);
-      setClasses((classResult.data ?? []) as SchoolClass[]);
       setSubjects((subjectResult.data ?? []) as Subject[]);
-      setTeachers((teacherResult.data ?? []) as Teacher[]);
       const yearId = yearList.find((item) => item.is_current)?.id ?? yearList[0]?.id ?? '';
       setTermYearId((current) => yearList.some((item) => item.id === current) ? current : yearId);
       setDateYearId((current) => yearList.some((item) => item.id === current) ? current : yearId);
@@ -358,20 +280,6 @@ export function AcademicCalendarPage() {
         setPatternDays([]);
       }
 
-      const scheduleIds = scheduleList.filter((item) => canManage || item.status === 'published').map((item) => item.id);
-      if (scheduleIds.length) {
-        const [entryResult, overrideResult] = await Promise.all([
-          client.from('timetable').select('id,schedule_id,cycle_week,entry_type,class_id,subject_id,teacher_id,day_of_week,starts_at,ends_at,room,label,class:school_classes(name),subject:subjects(name),teacher:teacher_profiles(first_name,last_name)').eq('school_id', schoolId).in('schedule_id', scheduleIds).order('starts_at'),
-          client.from('timetable_date_overrides').select('id,schedule_id,event_date,action,original_entry_id,entry_type,class_id,subject_id,teacher_id,starts_at,ends_at,room,label').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).gte('event_date', firstDay).lte('event_date', lastDay),
-        ]);
-        if (entryResult.error) throw entryResult.error;
-        if (overrideResult.error) throw overrideResult.error;
-        setEntries((entryResult.data ?? []) as unknown as TimetableEntry[]);
-        setOverrides((overrideResult.data ?? []) as DateOverride[]);
-      } else {
-        setEntries([]);
-        setOverrides([]);
-      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Could not load the academic calendar.');
     } finally {
@@ -390,7 +298,6 @@ export function AcademicCalendarPage() {
   const selectedBellSchedule = bellSchedules.find((item) => item.id === bellScheduleId) ?? null;
   const selectedBellPeriods = bellPeriods.filter((item) => item.bell_schedule_id === bellScheduleId);
   const activePattern = patterns.find((pattern) => pattern.id === selectedWeek?.pattern_id)
-    ?? patterns.find((pattern) => pattern.id === schedules.find((schedule) => schedule.academic_year_id === activeYear?.id)?.week_pattern_id)
     ?? patterns.find((pattern) => pattern.name === 'Standard')
     ?? patterns[0]
     ?? null;
@@ -398,46 +305,6 @@ export function AcademicCalendarPage() {
   const isOpenDay = operatingDays.size ? operatingDays.has(dayNumber(selectedDate)) : dayNumber(selectedDate) <= 5;
   const selectedDateFlags = calendarDates.filter((item) => item.event_date === selectedDate);
   const dayClosed = selectedDateFlags.some((item) => !item.lessons_allowed);
-  const selectedSchedule = schedules
-    .filter((schedule) => schedule.status === 'published' || canManage)
-    .find((schedule) => schedule.academic_year_id === activeYear?.id && schedule.week_pattern_id === activePattern?.id)
-    ?? schedules.find((schedule) => (schedule.status === 'published' || canManage) && schedule.week_pattern_id === activePattern?.id)
-    ?? null;
-  const activeCycleWeek = selectedSchedule?.cycle_weeks === 2 ? selectedWeek?.cycle_week ?? 1 : 1;
-  const baseDayEntries = selectedSchedule && isOpenDay && !dayClosed
-    ? entries.filter((entry) => entry.schedule_id === selectedSchedule.id
-      && entry.day_of_week === dayNumber(selectedDate)
-      && entry.cycle_week === activeCycleWeek)
-    : [];
-  const dayOverrides = overrides.filter((item) => item.event_date === selectedDate && item.schedule_id === selectedSchedule?.id);
-  const shownEntries = useMemo(() => {
-    const removedIds = new Set(dayOverrides.filter((item) => ['cancel', 'replace'].includes(item.action)).map((item) => item.original_entry_id));
-    const base = baseDayEntries.filter((entry) => !removedIds.has(entry.id));
-    const applied = dayOverrides.filter((item) => item.action === 'add' || item.action === 'replace').map((item) => {
-      const original = item.original_entry_id ? entries.find((entry) => entry.id === item.original_entry_id) : undefined;
-      const schoolClass = classes.find((record) => record.id === (item.class_id ?? original?.class_id));
-      const subject = subjects.find((record) => record.id === (item.subject_id ?? original?.subject_id));
-      const teacher = teachers.find((record) => record.id === (item.teacher_id ?? original?.teacher_id));
-      return {
-        id: item.id,
-        schedule_id: item.schedule_id,
-        cycle_week: activeCycleWeek,
-        entry_type: item.entry_type,
-        class_id: item.class_id ?? original?.class_id ?? null,
-        subject_id: item.subject_id ?? original?.subject_id ?? null,
-        teacher_id: item.teacher_id ?? original?.teacher_id ?? null,
-        day_of_week: dayNumber(selectedDate),
-        starts_at: item.starts_at ?? original?.starts_at ?? '00:00:00',
-        ends_at: item.ends_at ?? original?.ends_at ?? '00:00:00',
-        room: item.room ?? original?.room ?? null,
-        label: item.label ?? original?.label ?? null,
-        class: schoolClass ? { name: schoolClass.name } : null,
-        subject: subject ? { name: subject.name } : null,
-        teacher: teacher ? { first_name: teacher.first_name, last_name: teacher.last_name } : null,
-      } satisfies TimetableEntry;
-    });
-    return [...base, ...applied].sort((left, right) => left.starts_at.localeCompare(right.starts_at));
-  }, [baseDayEntries, dayOverrides, entries, selectedDate, classes, subjects, teachers]);
   const datesInMonth = monthGrid(year, month);
   const monthTitle = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(new Date(year, month, 1));
   const datesByValue = new Map<string, CalendarDate[]>();
@@ -779,68 +646,10 @@ export function AcademicCalendarPage() {
     finally { setSaving(false); }
   }
 
-  async function saveOverride(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!schoolId || !calendarId || !overrideScheduleId) return;
-    if (overrideAction !== 'add' && !overrideEntryId) { setError('Choose the scheduled lesson this exception applies to.'); return; }
-    if (overrideAction !== 'cancel' && overrideEnd <= overrideStart) { setError('The period end time must be later than its start.'); return; }
-    if (overrideAction !== 'cancel' && overrideType === 'lesson' && (!overrideClassId || !overrideSubjectId)) {
-      setError('Lesson exceptions need a class and subject.');
-      return;
-    }
-    setSaving(true);
-    setError('');
-    try {
-      const blockedDate = selectedDateFlags.some((item) => !item.lessons_allowed);
-      if (blockedDate && overrideAction !== 'cancel' && overrideType === 'lesson') {
-        throw new Error('Lessons cannot be added on this calendar date. Enable lessons for the calendar date first.');
-      }
-      const { error: insertError } = await requireSupabase().from('timetable_date_overrides')
-        .insert({
-          school_id: schoolId,
-          calendar_id: calendarId,
-          schedule_id: overrideScheduleId,
-          event_date: selectedDate,
-          action: overrideAction,
-          original_entry_id: overrideAction === 'add' ? null : overrideEntryId,
-          entry_type: overrideType,
-          class_id: overrideType === 'lesson' ? overrideClassId : null,
-          subject_id: overrideType === 'lesson' ? overrideSubjectId : null,
-          teacher_id: overrideType === 'lesson' ? overrideTeacherId || null : null,
-          starts_at: overrideAction === 'cancel' ? null : `${overrideStart}:00`,
-          ends_at: overrideAction === 'cancel' ? null : `${overrideEnd}:00`,
-          room: overrideRoom.trim() || null,
-          label: overrideType === 'lesson' ? null : overrideLabel.trim(),
-          created_by: user?.id ?? null,
-        });
-      if (insertError) throw insertError;
-      setShowOverrideForm(false);
-      await finishMutation('Timetable exception saved.');
-    } catch (mutationError) { reportMutationError(mutationError, 'Could not save the timetable exception.'); }
-    finally { setSaving(false); }
-  }
-
-  async function deleteOverride(overrideId: string) {
-    if (!window.confirm('Remove this timetable exception?')) return;
-    setSaving(true);
-    setError('');
-    try {
-      const { error: deleteError } = await requireSupabase().from('timetable_date_overrides').delete().eq('id', overrideId).eq('school_id', schoolId);
-      if (deleteError) throw deleteError;
-      await finishMutation('Timetable exception removed.');
-    } catch (mutationError) { reportMutationError(mutationError, 'Could not remove the timetable exception.'); }
-    finally { setSaving(false); }
-  }
-
-  const applicableOverrides = overrides.filter((item) => item.event_date === selectedDate);
-  const exceptionEntries = entries.filter((entry) => entry.schedule_id === overrideScheduleId
-    && entry.day_of_week === dayNumber(selectedDate)
-    && entry.cycle_week === activeCycleWeek
-    && entry.entry_type === 'lesson');
 
   return <div className="page-stack academic-calendar-page">
     <div className="page-heading academic-calendar-heading">
-      <div><span className="eyebrow">{activeMembership?.school.name} · Academics</span><h1>Academic calendar</h1><p>Manage school calendars, terms, teaching patterns, holidays, and schedule exceptions.</p></div>
+      <div><span className="eyebrow">{activeMembership?.school.name} · Academics</span><h1>Academic calendar</h1><p>Manage school calendars, terms, teaching patterns, holidays, and special dates.</p></div>
       <div className="timetable-heading-actions">
         <label className="schedule-select"><span className="sr-only">Select academic calendar</span><select aria-label="Select academic calendar" value={calendarId} onChange={(event) => { setCalendarId(event.target.value); setSuccess(''); setError(''); }} disabled={!calendars.length}>{calendars.map((item) => <option key={item.id} value={item.id}>{item.name}{item.division_name ? ` · ${item.division_name}` : item.is_default ? ' · Default' : ''}</option>)}</select></label>
         {canManage && <button className="button button-quiet" type="button" onClick={() => setShowCalendarForm(!showCalendarForm)}><Plus size={15} />Add calendar</button>}
@@ -885,16 +694,6 @@ export function AcademicCalendarPage() {
             </div>)}
             {selectedDateFlags.length === 0 && <p className="calendar-muted-copy">No academic calendar events on this date.</p>}
           </div>
-          <div className="selected-date-lessons"><h3>Timetable</h3>
-            {selectedSchedule && <p className="calendar-muted-copy">{selectedSchedule.name} · {activePattern?.name ?? 'Weekly pattern'}</p>}
-            {shownEntries.length ? shownEntries.map((entry) => {
-              const schoolClass = relation(entry.class);
-              const subject = relation(entry.subject);
-              const teacher = relation(entry.teacher);
-              return <div className="calendar-lesson" key={entry.id}><time>{entry.starts_at.slice(0, 5)} to {entry.ends_at.slice(0, 5)}</time><div><strong>{subject?.name ?? entry.label ?? entry.entry_type}</strong><small>{schoolClass?.name ?? 'All classes'}{teacher ? `, ${teacher.first_name} ${teacher.last_name}` : ''}</small></div><span>{entry.room ?? ''}</span></div>;
-            }) : <p className="calendar-muted-copy">{dayClosed ? 'School is closed; weekly lessons are suppressed.' : !isOpenDay ? 'There is no regular timetable on this day.' : 'No published timetable periods for this day.'}</p>}
-          </div>
-          {canManage && <button className="button button-quiet full-width calendar-exception-trigger" type="button" onClick={() => { const published = selectedSchedule?.status === 'published' ? selectedSchedule : schedules.find((item) => item.status === 'published' && item.academic_year_id === activeYear?.id && item.week_pattern_id === activePattern?.id); setOverrideScheduleId(published?.id ?? ''); setOverrideAction('cancel'); setOverrideEntryId(''); setShowOverrideForm(true); setTab('exceptions'); }} disabled={!schedules.some((item) => item.status === 'published' && item.academic_year_id === activeYear?.id && item.week_pattern_id === activePattern?.id)}>Add date exception</button>}
         </article>
       </section>
 
@@ -992,27 +791,7 @@ export function AcademicCalendarPage() {
           </form>
           <div className="calendar-record-list"><h3>Dates in {monthTitle}</h3>{calendarDates.filter((item) => item.event_date.slice(0, 7) === `${year}-${String(month + 1).padStart(2, '0')}`).map((item) => <div className="calendar-record-row" key={item.id}><div><strong>{displayDate(item.event_date)} · {item.title}</strong><small>{dateTypeLabels[item.date_type]}{item.lessons_allowed ? ' · Lessons allowed' : ' · No normal lessons'}</small></div><button className="icon-button" type="button" onClick={() => void deleteCalendarDate(item.id)} disabled={saving} aria-label={`Delete ${item.title}`}><Trash2 size={14} /></button></div>)}{!calendarDates.length && <p className="calendar-muted-copy">No holidays or special dates configured.</p>}</div>
         </div>}
-        {tab === 'exceptions' && <div className="calendar-management-grid">
-          <div className="calendar-config-form"><h3>One-day timetable exceptions</h3><p className="calendar-muted-copy">Cancel or replace a regular period, or add a one-off class or activity. Published schedules remain unchanged.</p><button className="button button-primary" type="button" onClick={() => { const published = selectedSchedule?.status === 'published' ? selectedSchedule : schedules.find((item) => item.status === 'published' && item.academic_year_id === activeYear?.id && item.week_pattern_id === activePattern?.id); setOverrideScheduleId(published?.id ?? ''); setOverrideAction('cancel'); setOverrideEntryId(''); setShowOverrideForm(true); }} disabled={!schedules.some((item) => item.status === 'published' && item.academic_year_id === activeYear?.id && item.week_pattern_id === activePattern?.id)}>Add exception for {displayDate(selectedDate)}</button></div>
-          <div className="calendar-record-list"><h3>Exceptions for selected date</h3>{applicableOverrides.map((item) => <div className="calendar-record-row" key={item.id}><div><strong>{item.action === 'cancel' ? 'Cancelled' : item.action === 'replace' ? 'Replaced' : 'Added'} · {item.label ?? subjects.find((subject) => subject.id === item.subject_id)?.name ?? item.entry_type}</strong><small>{schedules.find((schedule) => schedule.id === item.schedule_id)?.name} · {item.starts_at?.slice(0, 5) ?? '—'}{item.ends_at ? `–${item.ends_at.slice(0, 5)}` : ''}</small></div><button className="icon-button" type="button" onClick={() => void deleteOverride(item.id)} disabled={saving} aria-label="Delete exception"><Trash2 size={14} /></button></div>)}{!applicableOverrides.length && <p className="calendar-muted-copy">No timetable exceptions on this date.</p>}</div>
-        </div>}
       </section>}
     </>}
-
-    {showOverrideForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setShowOverrideForm(false); }}>
-      <form className="modal-card modal-form calendar-override-modal" onSubmit={(event) => void saveOverride(event)}>
-        <div className="modal-heading"><div><span className="eyebrow">Calendar exception</span><h2>Timetable for {displayDate(selectedDate)}</h2></div><button className="icon-button" type="button" onClick={() => setShowOverrideForm(false)} aria-label="Close">×</button></div>
-        <label className="field"><span>Published timetable</span><select required value={overrideScheduleId} onChange={(event) => setOverrideScheduleId(event.target.value)}>{schedules.filter((item) => item.status === 'published' || canManage).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.status}</option>)}</select></label>
-        <div className="form-row"><label className="field"><span>Exception</span><select value={overrideAction} onChange={(event) => { const value = event.target.value as OverrideAction; setOverrideAction(value); setOverrideEntryId(''); }}><option value="cancel">Cancel a regular lesson</option><option value="replace">Replace a regular lesson</option><option value="add">Add one-off period</option></select></label>{overrideAction !== 'add' && <label className="field"><span>Regular lesson</span><select required value={overrideEntryId} onChange={(event) => setOverrideEntryId(event.target.value)}><option value="">Choose a lesson</option>{exceptionEntries.map((entry) => <option key={entry.id} value={entry.id}>{entry.starts_at.slice(0, 5)} · {relation(entry.subject)?.name ?? 'Lesson'} · {relation(entry.class)?.name ?? 'Class'}</option>)}</select></label>}</div>
-        {overrideAction !== 'cancel' && <>
-          <label className="field"><span>Period type</span><select value={overrideType} onChange={(event) => setOverrideType(event.target.value as TimetableEntry['entry_type'])}><option value="lesson">Lesson</option><option value="registration">Registration</option><option value="break">Break</option><option value="lunch">Lunch</option><option value="other">Other activity</option></select></label>
-          {overrideType === 'lesson' ? <><div className="form-row"><label className="field"><span>Class</span><select required value={overrideClassId} onChange={(event) => setOverrideClassId(event.target.value)}><option value="">Choose class</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="field"><span>Subject</span><select required value={overrideSubjectId} onChange={(event) => setOverrideSubjectId(event.target.value)}><option value="">Choose subject</option>{subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div><label className="field"><span>Teacher (optional)</span><select value={overrideTeacherId} onChange={(event) => setOverrideTeacherId(event.target.value)}><option value="">Unassigned</option>{teachers.map((item) => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label></> : <label className="field"><span>Activity name</span><input required value={overrideLabel} onChange={(event) => setOverrideLabel(event.target.value)} maxLength={120} /></label>}
-          <div className="form-row"><label className="field"><span>Starts</span><input required type="time" value={overrideStart} onChange={(event) => setOverrideStart(event.target.value)} /></label><label className="field"><span>Ends</span><input required type="time" value={overrideEnd} onChange={(event) => setOverrideEnd(event.target.value)} /></label></div>
-          <label className="field"><span>Room</span><input maxLength={80} value={overrideRoom} onChange={(event) => setOverrideRoom(event.target.value)} /></label>
-        </>}
-        {error && <ErrorState message={error} />}
-        <div className="modal-actions"><button className="button button-quiet" type="button" onClick={() => setShowOverrideForm(false)}>Cancel</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save exception'}</button></div>
-      </form>
-    </div>}
   </div>;
 }
