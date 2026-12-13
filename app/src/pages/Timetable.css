@@ -1,0 +1,826 @@
+.timetable-workspace {
+  --timetable-ink: #1f2937;
+  --timetable-muted: #526477;
+  --timetable-border: #d9e2ea;
+  --timetable-paper: #f4f7fa;
+  --timetable-teal: #087e83;
+  --timetable-deep-teal: #06676b;
+  --timetable-wash: #e7f2f3;
+  --timetable-shadow: 0 12px 36px rgba(20, 43, 73, 0.045);
+  gap: 20px;
+}
+
+.timetable-workspace .page-heading h1 {
+  color: #142b49;
+}
+
+.timetable-workspace .page-heading > div:first-child > p {
+  color: var(--timetable-muted);
+}
+
+.timetable-workspace .eyebrow {
+  color: var(--timetable-teal);
+}
+
+.timetable-workspace .content-card,
+.timetable-workspace .stat-card,
+.timetable-workspace .print-timetable,
+.timetable-workspace .timetable-editor-toolbar,
+.timetable-workspace .timetable-board {
+  border-color: var(--timetable-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--timetable-shadow);
+}
+
+.timetable-workspace .button-primary {
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--timetable-teal);
+  color: #fff;
+}
+
+.timetable-workspace .button-primary:hover:not(:disabled) {
+  background: var(--timetable-deep-teal);
+}
+
+.timetable-workspace .button-quiet {
+  border-color: var(--timetable-border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--timetable-muted);
+}
+
+.timetable-workspace .button-quiet:hover:not(:disabled) {
+  background: var(--timetable-paper);
+  color: var(--timetable-ink);
+}
+
+.timetable-workspace .date-chip,
+.timetable-workspace .schedule-select select,
+.timetable-workspace .print-timetable-controls select {
+  border-color: var(--timetable-border);
+  background: #fff;
+  color: var(--timetable-muted);
+}
+
+.timetable-page-heading {
+  align-items: flex-start;
+}
+
+.timetable-heading-actions {
+  max-width: 720px;
+  justify-content: flex-end;
+}
+
+.timetable-status-badge {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--timetable-border);
+  border-radius: 999px;
+  background: var(--timetable-paper);
+  color: var(--timetable-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.timetable-status-badge.is-published {
+  border-color: #b7dfc7;
+  background: #e8f4ec;
+  color: #16804a;
+}
+
+.timetable-status-badge.is-archived {
+  background: #eef1f4;
+  color: #526477;
+}
+
+.timetable-readiness-panel {
+  padding: 18px 20px;
+}
+
+.timetable-readiness-panel .section-heading {
+  margin-bottom: 8px;
+}
+
+.timetable-readiness-panel .section-heading h2,
+.timetable-empty-setup h2 {
+  margin: 3px 0 0;
+  color: #142b49;
+  font-size: 1.05rem;
+}
+
+.timetable-readiness-message,
+.timetable-empty-setup p {
+  color: var(--timetable-muted);
+}
+
+.timetable-readiness-wizard {
+  border-color: var(--timetable-border);
+  background: var(--timetable-paper);
+}
+
+.timetable-readiness-check {
+  border-color: var(--timetable-border);
+}
+
+.readiness-badge.is-ready {
+  background: #e8f4ec;
+  color: #16804a;
+}
+
+.readiness-badge.is-warning {
+  background: #fef3e2;
+  color: #a75c00;
+}
+
+.readiness-badge.is-blocker {
+  background: #fcebea;
+  color: #b42318;
+}
+
+.timetable-empty-setup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.timetable-empty-setup > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.timetable-empty-setup p {
+  max-width: 690px;
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.timetable-empty-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--timetable-wash);
+  color: var(--timetable-teal);
+}
+
+.timetable-editor-toolbar {
+  padding: 16px 19px;
+}
+
+.timetable-editor-toolbar > div:first-child strong {
+  color: #142b49;
+  font-size: 0.9375rem;
+}
+
+.timetable-editor-actions {
+  flex-wrap: wrap;
+}
+
+.timetable-board {
+  overflow: hidden;
+}
+
+.timetable-board-toolbar {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--timetable-border);
+}
+
+.timetable-board-toolbar > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--timetable-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.timetable-board-toolbar select {
+  min-height: 36px;
+  max-width: 240px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--timetable-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--timetable-ink);
+}
+
+.timetable-cycle-filter {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--timetable-border);
+  border-radius: 9px;
+  background: var(--timetable-paper);
+}
+
+.timetable-cycle-filter button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--timetable-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.timetable-cycle-filter button.is-selected {
+  background: var(--timetable-teal);
+  color: #fff;
+}
+
+.timetable-board-count {
+  margin-left: auto;
+  color: var(--timetable-muted);
+  font-size: 0.8125rem;
+}
+
+.timetable-board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  align-items: stretch;
+}
+
+.timetable-board-day {
+  min-width: 0;
+  padding: 14px 12px 12px;
+  border-right: 1px solid var(--timetable-border);
+  border-bottom: 1px solid var(--timetable-border);
+  background: #fff;
+}
+
+.timetable-board-day > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 11px;
+  border-bottom: 1px solid var(--timetable-border);
+}
+
+.timetable-board-day > header strong {
+  color: #142b49;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+}
+
+.timetable-board-day > header span {
+  color: var(--timetable-muted);
+  font-size: 0.75rem;
+}
+
+.timetable-board-day ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timetable-board-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 9px 7px;
+  border: 1px solid #dfe9eb;
+  border-left: 3px solid var(--timetable-teal);
+  border-radius: 8px;
+  background: #f8fbfb;
+}
+
+.timetable-board-entry.is-registration {
+  border-left-color: #a75c00;
+  background: #fffaf1;
+}
+
+.timetable-board-entry.is-break,
+.timetable-board-entry.is-lunch {
+  border-left-color: #16804a;
+  background: #f7fbf8;
+}
+
+.timetable-board-entry-time {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+  color: var(--timetable-ink);
+}
+
+.timetable-board-entry-time time {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.timetable-board-entry-time span {
+  color: var(--timetable-muted);
+  font-size: 0.6875rem;
+}
+
+.timetable-board-entry-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.timetable-board-entry-type {
+  color: var(--timetable-teal);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.timetable-board-entry-copy > strong {
+  overflow-wrap: anywhere;
+  color: var(--timetable-ink);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.timetable-board-entry-copy > small {
+  overflow-wrap: anywhere;
+  color: var(--timetable-muted);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+}
+
+.timetable-board-entry-actions {
+  display: flex;
+  gap: 0;
+  margin: -4px -4px 0 0;
+}
+
+.timetable-board-entry-actions .icon-button {
+  width: 27px;
+  height: 27px;
+  color: var(--timetable-muted);
+}
+
+.timetable-board-entry-actions .icon-button:hover:not(:disabled) {
+  background: var(--timetable-wash);
+  color: var(--timetable-deep-teal);
+}
+
+.timetable-board-day-empty {
+  margin: 10px 0;
+  padding: 13px 8px;
+  color: var(--timetable-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.timetable-board-add {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--timetable-teal);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.timetable-board-add:hover:not(:disabled) {
+  border-color: var(--timetable-border);
+  background: var(--timetable-paper);
+}
+
+.timetable-builder-empty {
+  margin: 14px;
+  border-color: var(--timetable-border);
+  background: var(--timetable-paper);
+  color: var(--timetable-muted);
+}
+
+.timetable-assignment-card {
+  border-color: var(--timetable-border);
+  background: #fff;
+}
+
+.timetable-assignment-card h2 {
+  color: #142b49;
+}
+
+.timetable-assignment-card p,
+.timetable-assignment-list > span {
+  color: var(--timetable-muted);
+}
+
+.timetable-assignment-list > span {
+  border-color: var(--timetable-border);
+  background: var(--timetable-paper);
+}
+
+.print-timetable {
+  padding: 18px;
+}
+
+.print-timetable-heading h2 {
+  color: #142b49;
+}
+
+.class-timetable-grid th,
+.class-timetable-grid td {
+  border-color: var(--timetable-border);
+}
+
+.class-timetable-grid thead th {
+  background: var(--timetable-paper);
+  color: var(--timetable-ink);
+}
+
+.class-timetable-day {
+  background: var(--timetable-paper);
+}
+
+.class-timetable-subject {
+  color: var(--timetable-ink);
+}
+
+.class-timetable-teacher {
+  color: var(--timetable-muted);
+}
+
+.class-timetable-cell.cell-break,
+.class-timetable-cell.cell-lunch,
+.class-timetable-cell.cell-registration,
+.class-timetable-cell.cell-other {
+  background: #f7f9fa;
+}
+
+.timetable-stat-grid .stat-card,
+.timetable-panel {
+  border-color: var(--timetable-border);
+  background: #fff;
+}
+
+.timetable-stat-grid .stat-card-top > span:first-child,
+.timetable-stat-grid .stat-caption {
+  color: var(--timetable-muted);
+}
+
+.timetable-stat-grid .stat-card > strong {
+  color: #142b49;
+}
+
+.timetable-stat-grid .stat-icon {
+  background: var(--timetable-wash);
+  color: var(--timetable-teal);
+}
+
+.timetable-stat-grid .stat-icon.red {
+  background: #fcebea;
+  color: #b42318;
+}
+
+.timetable-stat-grid .stat-icon.green {
+  background: #e8f4ec;
+  color: #16804a;
+}
+
+.timetable-panel .section-heading h2 {
+  color: #142b49;
+}
+
+.agenda-row,
+.upcoming-row,
+.issue-row,
+.metric-row,
+.change-row {
+  border-color: #e8edf1;
+}
+
+.agenda-time strong,
+.agenda-details strong,
+.upcoming-row strong,
+.change-row strong,
+.issue-row strong {
+  color: var(--timetable-ink);
+}
+
+.agenda-time span,
+.agenda-details > span,
+.agenda-room,
+.upcoming-row small,
+.change-row small,
+.issue-row small,
+.upcoming-row time,
+.change-row time,
+.metric-name,
+.metric-row > strong {
+  color: var(--timetable-muted);
+}
+
+.agenda-marker {
+  background: var(--timetable-teal);
+}
+
+.marker-registration {
+  background: #a75c00;
+}
+
+.marker-break,
+.marker-lunch {
+  background: #16804a;
+}
+
+.marker-other {
+  background: #526477;
+}
+
+.agenda-constant .agenda-details strong {
+  color: #526477;
+}
+
+.upcoming-day,
+.timetable-dialog-note svg {
+  color: var(--timetable-teal);
+}
+
+.alert-icon,
+.issue-icon {
+  color: #b42318;
+}
+
+.issue-icon {
+  background: #fcebea;
+}
+
+.panel-empty {
+  color: #16804a;
+}
+
+.issue-note {
+  background: #fef3e2;
+  color: #a75c00;
+}
+
+.availability-grid > div {
+  border-color: var(--timetable-border);
+}
+
+.availability-grid strong {
+  color: #142b49;
+}
+
+.availability-grid span,
+.panel-footnote {
+  color: var(--timetable-muted);
+}
+
+.room-finder-controls label {
+  color: var(--timetable-muted);
+}
+
+.room-finder-controls select,
+.room-finder-controls input {
+  border-color: var(--timetable-border);
+  color: var(--timetable-ink);
+}
+
+.room-finder-results > strong {
+  color: var(--timetable-ink);
+}
+
+.room-finder-results > div span {
+  border-color: #b7dfc7;
+  background: #e8f4ec;
+  color: #16804a;
+}
+
+.metric-track {
+  background: #e7f2f3;
+}
+
+.metric-track i {
+  background: var(--timetable-teal);
+}
+
+.change-dot {
+  background: var(--timetable-teal);
+  box-shadow: 0 0 0 3px var(--timetable-wash);
+}
+
+.timetable-actions button {
+  border-color: var(--timetable-border);
+  color: var(--timetable-muted);
+}
+
+.timetable-actions button:hover:not(:disabled) {
+  border-color: #b6dadd;
+  background: #f5fafb;
+  color: var(--timetable-deep-teal);
+}
+
+.student-week-controls {
+  gap: 7px;
+}
+
+.student-timetable-week {
+  gap: 12px;
+}
+
+.student-timetable-day {
+  padding: 15px;
+  border-color: var(--timetable-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--timetable-shadow);
+}
+
+.student-timetable-day.is-today {
+  border-color: var(--timetable-teal);
+  box-shadow: 0 0 0 1px var(--timetable-teal), var(--timetable-shadow);
+}
+
+.student-timetable-day > header {
+  color: #142b49;
+}
+
+.student-timetable-day > header small {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--timetable-wash);
+  color: var(--timetable-deep-teal);
+  font-weight: 700;
+}
+
+.student-timetable-day li {
+  border-color: #e8edf1;
+}
+
+.student-timetable-day li strong,
+.student-timetable-changes article strong {
+  color: var(--timetable-ink);
+}
+
+.student-timetable-day li span {
+  color: var(--timetable-teal);
+}
+
+.student-timetable-day li small,
+.student-timetable-empty,
+.student-timetable-changes article p,
+.student-timetable-changes article small {
+  color: var(--timetable-muted);
+}
+
+.student-timetable-changes article {
+  border-color: #e8edf1;
+}
+
+.student-change-action {
+  background: var(--timetable-wash);
+  color: var(--timetable-deep-teal);
+}
+
+.student-change-action.cancel {
+  background: #fcebea;
+  color: #b42318;
+}
+
+.student-change-action.replace {
+  background: #fef3e2;
+  color: #a75c00;
+}
+
+.timetable-generator-note {
+  color: var(--timetable-muted);
+}
+
+.timetable-generator-subjects,
+.generator-subject-row select,
+.generator-subject-row input,
+.generator-constant input,
+.generator-days label,
+.generator-constant {
+  border-color: var(--timetable-border);
+}
+
+.generator-subject-heading,
+.generator-subject-row strong,
+.generator-constant > label {
+  color: var(--timetable-ink);
+}
+
+.generator-days input,
+.generator-constant input[type="checkbox"] {
+  accent-color: var(--timetable-teal);
+}
+
+@media (max-width: 1180px) {
+  .timetable-board-grid {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .timetable-heading-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .timetable-board-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .timetable-board-count {
+    margin-left: 0;
+  }
+
+  .timetable-empty-setup {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .timetable-empty-setup > .button {
+    margin-left: 62px;
+  }
+}
+
+@media (max-width: 600px) {
+  .timetable-board-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .timetable-board-toolbar > label {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .timetable-board-toolbar select {
+    max-width: none;
+  }
+
+  .timetable-board-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .timetable-board-day {
+    border-right: 0;
+  }
+
+  .timetable-heading-actions .date-chip {
+    display: inline-flex;
+  }
+
+  .timetable-heading-actions .button {
+    flex: 1;
+  }
+
+  .timetable-empty-setup > .button {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .timetable-editor-actions {
+    width: 100%;
+  }
+
+  .timetable-editor-actions .button {
+    flex: 1;
+  }
+
+  .student-timetable-week {
+    grid-template-columns: 1fr;
+  }
+
+  .student-week-controls {
+    justify-content: flex-start;
+  }
+
+  .student-week-controls .date-chip {
+    order: -1;
+    width: 100%;
+  }
+}
+
+@media print {
+  .timetable-workspace .content-card,
+  .timetable-workspace .stat-card,
+  .timetable-workspace .print-timetable {
+    box-shadow: none;
+  }
+}

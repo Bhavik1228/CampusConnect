@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarClock, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ErrorState } from '../components/Feedback';
 import { PrerequisiteFieldNotice } from '../components/PrerequisiteFieldNotice';
 import { PrerequisiteQuickCreate } from '../components/PrerequisiteQuickCreate';
@@ -377,6 +377,8 @@ export function TimetableManager({
   const [dialog, setDialog] = useState<'entry' | 'generate' | null>(null);
   const [quickCreateEntity, setQuickCreateEntity] = useState<PrerequisiteEntity | null>(null);
   const [editing, setEditing] = useState<TimetableEntry | null>(null);
+  const [filterClassId, setFilterClassId] = useState('*');
+  const [filterCycleWeek, setFilterCycleWeek] = useState(1);
   const [draft, setDraft] = useState<EntryDraft>(initialDraft());
   const [draftCycle, setDraftCycle] = useState(1);
   const [draftBellPeriodId, setDraftBellPeriodId] = useState('');
@@ -479,10 +481,14 @@ export function TimetableManager({
   if (!canManage || !scheduleId) return null;
   const readOnly = scheduleStatus !== 'draft';
 
-  function openNewEntry() {
+  function openNewEntry(dayOfWeek = 1) {
     setEditing(null);
-    setDraft(initialDraft());
-    setDraftCycle(1);
+    setDraft({
+      ...initialDraft(),
+      class_id: filterClassId === '*' ? '' : filterClassId,
+      day_of_week: String(dayOfWeek),
+    });
+    setDraftCycle(filterCycleWeek);
     setDraftBellPeriodId('');
     setDoublePeriod(false);
     setError('');
@@ -675,7 +681,15 @@ export function TimetableManager({
     const selectedClasses = targetClassId === '*'
       ? classes
       : classes.filter((schoolClass) => schoolClass.id === targetClassId);
-    if (!window.confirm('Generating replaces all existing periods in this draft timetable. Continue?')) return;
+    const targetClass = selectedClasses[0];
+    if (targetClassId !== '*' && !targetClass) {
+      setError('The selected class is no longer available for this timetable.');
+      return;
+    }
+    const confirmation = targetClass
+      ? `Regenerate ${targetClass.name}'s lessons? Other classes and shared school-day periods will stay unchanged.`
+      : 'Regenerating replaces every period in this draft timetable. Continue?';
+    if (!window.confirm(confirmation)) return;
     setSaving(true);
     setError('');
     try {
@@ -700,11 +714,20 @@ export function TimetableManager({
         bellPeriodSubjects,
         cycleWeeks,
       });
-      const { data, error: generateError } = await requireSupabase()
-        .rpc('generate_timetable_schedule', { target_schedule: scheduleId, generated_entries: generatedEntries });
-      if (generateError) throw generateError;
+      const client = requireSupabase();
+      const result = targetClass
+        ? await client.rpc('generate_timetable_class', {
+          target_schedule: scheduleId,
+          target_class: targetClass.id,
+          generated_entries: generatedEntries,
+        })
+        : await client.rpc('generate_timetable_schedule', {
+          target_schedule: scheduleId,
+          generated_entries: generatedEntries,
+        });
+      if (result.error) throw result.error;
       setDialog(null);
-      await onSaved(`Generated ${Number(data).toLocaleString()} timetable periods without class, teacher, or room clashes.`);
+      await onSaved(`Generated ${Number(result.data).toLocaleString()} timetable periods without class, teacher, or room clashes.`);
     } catch (generateError) {
       setError(generateError instanceof Error ? generateError.message : 'Could not generate the timetable.');
     } finally {
@@ -769,14 +792,19 @@ export function TimetableManager({
       && period.period_type === 'lesson'
       && period.starts_at === selectedBellPeriod.ends_at)
     : undefined;
+  const boardEntries = entries.filter((entry) =>
+    entry.cycle_week === filterCycleWeek
+    && (filterClassId === '*' || entry.class_id === null || entry.class_id === filterClassId));
+  const boardDays = weekdayOptions.filter(({ day }) =>
+    operatingDays.includes(day) || boardEntries.some((entry) => entry.day_of_week === day));
 
   return <>
     {error && !dialog && <ErrorState message={error} />}
     <div className="timetable-editor-toolbar">
-      <div><span className="eyebrow">Schedule builder</span><strong>{readOnly ? 'Published schedule' : 'Edit draft periods'}</strong></div>
+      <div><span className="eyebrow">Schedule builder</span><strong>{readOnly ? 'Published schedule' : 'Build your weekly schedule'}</strong></div>
       {referencesLoading && <span className="timetable-editor-loading"><RefreshCw size={14} />Loading class and teacher data…</span>}
       {!referencesLoading && <div className="timetable-editor-actions">
-        <button type="button" className="button button-quiet" onClick={openNewEntry} disabled={readOnly || saving}><Plus size={15} />Add period</button>
+        <button type="button" className="button button-quiet" onClick={() => openNewEntry()} disabled={readOnly || saving}><Plus size={15} />Add period</button>
         <button type="button" className="button button-primary" onClick={() => { setError(''); setDialog('generate'); }} disabled={readOnly || saving || referencesLoading}><CalendarClock size={15} />Generate timetable</button>
       </div>}
     </div>
@@ -798,24 +826,56 @@ export function TimetableManager({
         </span>;
       })}</div> : <p className="timetable-assignment-empty">No teacher subject assignments yet. Add assignments before generating the timetable.</p>}
     </section>}
-    {entries.length > 0 ? <div className="table-scroll timetable-entry-table"><table>
-      <thead><tr><th>Cycle</th><th>Day</th><th>Time</th><th>Class</th><th>Subject / activity</th><th>Teacher</th><th>Room</th>{!readOnly && <th>Actions</th>}</tr></thead>
-      <tbody>{[...entries].sort((left, right) => left.day_of_week - right.day_of_week || left.starts_at.localeCompare(right.starts_at)).map((entry) => {
-        const subject = subjects.find((item) => item.id === entry.subject_id);
-        const schoolClass = classes.find((item) => item.id === entry.class_id);
-        const teacher = teachers.find((item) => item.id === entry.teacher_id);
-        return <tr key={entry.id}>
-          <td>{cycleWeeks === 2 ? `Week ${entry.cycle_week === 1 ? 'A' : 'B'}` : '—'}</td>
-          <td>{weekdayOptions.find((item) => item.day === entry.day_of_week)?.label}</td>
-          <td>{entry.starts_at.slice(0, 5)} to {entry.ends_at.slice(0, 5)}</td>
-          <td>{schoolClass?.name ?? 'All classes'}</td>
-          <td>{subject?.name ?? entry.label ?? entry.entry_type}</td>
-          <td>{teacher ? `${teacher.first_name} ${teacher.last_name}` : entry.entry_type === 'lesson' ? 'Unassigned' : '—'}</td>
-          <td>{entry.room ?? '—'}</td>
-          {!readOnly && <td><span className="timetable-row-actions"><button type="button" className="icon-button" aria-label="Edit period" onClick={() => openEditEntry(entry)}><span aria-hidden="true">✎</span></button><button type="button" className="icon-button" aria-label="Remove period" onClick={() => void removeEntry(entry)} disabled={saving}><Trash2 size={14} /></button></span></td>}
-        </tr>;
-      })}</tbody>
-    </table></div> : <p className="timetable-builder-empty">No periods have been added to this draft yet. Add a period manually or generate a weekly timetable.</p>}
+    <section className="timetable-board" aria-label="Weekly schedule builder">
+      <div className="timetable-board-toolbar">
+        <label><span>Class</span><select value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)}>
+          <option value="*">All classes</option>
+          {classes.map((schoolClass) => <option value={schoolClass.id} key={schoolClass.id}>{schoolClass.name}</option>)}
+        </select></label>
+        {cycleWeeks === 2 && <div className="timetable-cycle-filter" role="group" aria-label="Rotation week">
+          {[1, 2].map((week) => <button type="button" key={week} aria-pressed={filterCycleWeek === week}
+            className={filterCycleWeek === week ? 'is-selected' : ''}
+            onClick={() => setFilterCycleWeek(week)}>Week {week === 1 ? 'A' : 'B'}</button>)}
+        </div>}
+        <span className="timetable-board-count">{boardEntries.length} period{boardEntries.length === 1 ? '' : 's'} shown</span>
+      </div>
+      {entries.length ? <div className="timetable-board-grid">
+        {boardDays.map(({ day, label }) => {
+          const dayEntries = boardEntries.filter((entry) => entry.day_of_week === day)
+            .sort((left, right) => left.starts_at.localeCompare(right.starts_at));
+          const lessonCount = dayEntries.filter((entry) => entry.entry_type === 'lesson').length;
+          return <section className="timetable-board-day" key={day} aria-label={`${label} schedule`}>
+            <header><strong>{label}</strong><span>{lessonCount} lesson{lessonCount === 1 ? '' : 's'}</span></header>
+            {dayEntries.length ? <ol>{dayEntries.map((entry) => {
+              const subject = subjects.find((item) => item.id === entry.subject_id)?.name ?? entry.label ?? entry.entry_type;
+              const schoolClass = classes.find((item) => item.id === entry.class_id);
+              const teacher = teachers.find((item) => item.id === entry.teacher_id);
+              return <li className={`timetable-board-entry is-${entry.entry_type}`} key={entry.id}>
+                <div className="timetable-board-entry-time">
+                  <time>{entry.starts_at.slice(0, 5)}</time>
+                  <span>{entry.ends_at.slice(0, 5)}</span>
+                </div>
+                <div className="timetable-board-entry-copy">
+                  <span className="timetable-board-entry-type">{entry.entry_type === 'other' ? 'Activity' : entry.entry_type}</span>
+                  <strong>{subject}</strong>
+                  <small>{schoolClass?.name ?? 'All classes'}{teacher ? ` · ${teacher.first_name} ${teacher.last_name}` : entry.entry_type === 'lesson' ? ' · Teacher unassigned' : ''}</small>
+                  {(entry.room || (entry.entry_type === 'lesson' && !entry.room)) && <small>{entry.room ? `Room ${entry.room}` : 'Room unassigned'}</small>}
+                </div>
+                {!readOnly && <span className="timetable-board-entry-actions">
+                  <button type="button" className="icon-button" aria-label={`Edit ${subject} on ${label}`}
+                    onClick={() => openEditEntry(entry)} disabled={saving}><Pencil size={14} /></button>
+                  <button type="button" className="icon-button" aria-label={`Remove ${subject} on ${label}`}
+                    onClick={() => void removeEntry(entry)} disabled={saving}><Trash2 size={14} /></button>
+                </span>}
+              </li>;
+            })}</ol> : <p className="timetable-board-day-empty">No periods</p>}
+            {!readOnly && <button type="button" className="timetable-board-add" onClick={() => openNewEntry(day)} disabled={saving}>
+              <Plus size={14} />Add period
+            </button>}
+          </section>;
+        })}
+      </div> : <p className="timetable-builder-empty">No periods have been added to this draft yet. Add a period manually or generate a weekly timetable.</p>}
+    </section>
 
     {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDialog(null); }}>
       {dialog === 'entry' ? <form className="modal-card modal-form timetable-editor-modal" onSubmit={(event) => void saveEntry(event)}>
@@ -845,7 +905,7 @@ export function TimetableManager({
         <div className="modal-actions"><button className="button button-quiet" type="button" onClick={() => setDialog(null)}>Cancel</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save period' : 'Add period'}</button></div>
       </form> : <form className="modal-card modal-form timetable-generator-modal" onSubmit={(event) => void generate(event)}>
         <div className="modal-heading"><div><span className="eyebrow">Automatic schedule builder</span><h2>Generate timetable</h2></div><button className="icon-button" type="button" onClick={() => setDialog(null)} aria-label="Close dialog">×</button></div>
-        <p className="timetable-generator-note">Creates a weekly draft schedule using teacher-subject assignments and avoids class, teacher, and room overlaps. Existing periods in this draft will be replaced.</p>
+        <p className="timetable-generator-note">Creates a weekly draft using assigned teachers and avoids class, teacher, and room overlaps. Regenerating one class keeps the rest of the timetable and shared school-day periods intact.</p>
         <label className="field"><span>Classes</span><select value={targetClassId} onChange={(event) => setTargetClassId(event.target.value)}><option value="*">All classes ({classes.length})</option>{classes.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</option>)}</select></label>
         <div className="timetable-generator-subjects"><span className="generator-subject-heading">Weekly lesson requirements</span>{subjects.map((subject) => {
           const plan = plans.find((item) => item.subject_id === subject.id);

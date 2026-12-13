@@ -185,7 +185,7 @@ export function StudentTimetablePage() {
 
   const weekLabel = displayWeek(dates, timeZone);
 
-  return <div className="page-stack student-timetable-page">
+  return <div className="page-stack student-timetable-page timetable-workspace">
     <header className="page-heading">
       <div><span className="eyebrow">{activeMembership?.school.name} · {studentClass || 'Student timetable'}</span><h1>My timetable</h1><p>Published lessons for your class, with any timetable changes for this week.</p></div>
       <div className="student-week-controls">

@@ -9,6 +9,7 @@ import { requireSupabase } from '../lib/supabase';
 import { resolveTimeZone } from '../lib/timezone';
 import { TimetableManager } from './TimetableManager';
 import { StudentTimetablePage } from './StudentTimetablePage';
+import './Timetable.css';
 
 type ScheduleStatus = 'draft' | 'published' | 'archived';
 type EntryType = 'lesson' | 'registration' | 'break' | 'lunch' | 'other';
@@ -305,7 +306,10 @@ function TimetableManagementDashboardPage() {
       })));
       setSelectedScheduleId((current) => nextSchedules.some((schedule) => schedule.id === current)
         ? current
-        : nextSchedules[0]?.id ?? '');
+        : nextSchedules.find((schedule) => schedule.status === 'draft')?.id
+          ?? nextSchedules.find((schedule) => schedule.status === 'published')?.id
+          ?? nextSchedules[0]?.id
+          ?? '');
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Could not load the timetable dashboard.');
     } finally {
@@ -621,18 +625,20 @@ function TimetableManagementDashboardPage() {
   ];
 
   return (
-    <div className="page-stack timetable-page">
+    <div className="page-stack timetable-page timetable-workspace">
       <div className="page-heading timetable-page-heading">
         <div>
           <span className="eyebrow">{activeMembership?.school.name} · Academics</span>
-          <h1>Timetable dashboard</h1>
-          <p>Daily schedules, workload, room usage, and timetable issues in one place.</p>
+          <h1>Timetable</h1>
+          <p>Build the school week, check assignments, and share the published schedule.</p>
         </div>
         <div className="timetable-heading-actions">
           {schedules.length > 0 && <label className="schedule-select"><span className="sr-only">Choose a timetable</span><select value={selectedScheduleId} onChange={(event) => setSelectedScheduleId(event.target.value)} aria-label="Choose a timetable">{schedules.map((schedule) => <option key={schedule.id} value={schedule.id}>{schedule.name} · {schedule.status}</option>)}</select></label>}
+          {activeSchedule && <span className={`timetable-status-badge is-${activeSchedule.status}`}>{activeSchedule.status}</span>}
           <button className="button button-quiet" type="button" onClick={() => void refresh()} disabled={loading || saving}><RefreshCw size={15} />Refresh</button>
           <span className="date-chip"><CalendarDays size={15} />{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', timeZone }).format(new Date())}</span>
-          <button className="button button-primary" type="button" onClick={exportPdf}><Download size={15} />Export PDF</button>
+          {canManage && <button className="button button-primary" type="button" onClick={openCreateDialog}><Plus size={15} />New timetable</button>}
+          <button className="button button-quiet" type="button" onClick={exportPdf}><Download size={15} />Export PDF</button>
         </div>
       </div>
       {error && <ErrorState message={error} />}
@@ -651,6 +657,12 @@ function TimetableManagementDashboardPage() {
                   ? 'Manual planning is available. Review recommended setup before automatic generation.'
                   : 'Review the checklist before adding or generating timetable lessons.'}
           </p>
+        </section>}
+        {canManage && !schedules.length && <section className="content-card timetable-empty-setup">
+          <span className="timetable-empty-icon"><CalendarClock size={21} /></span>
+          <div><span className="eyebrow">Start with a draft</span><h2>Create your first timetable</h2>
+            <p>Choose an academic calendar and week pattern, then add periods or generate a schedule from your class and teacher assignments.</p></div>
+          <button className="button button-primary" type="button" onClick={openCreateDialog}><Plus size={15} />Create timetable</button>
         </section>}
         {activeSchedule && <TimetableManager
           key={activeSchedule.id}
