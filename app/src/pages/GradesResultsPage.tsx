@@ -2,8 +2,9 @@ import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from '
 import type { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import {
-  AlertTriangle, Award, Check, Download, FileText, GraduationCap, History, LockKeyhole, MessageSquare,
-  Pencil, Plus, Save, Settings2, ShieldCheck, Sparkles, X,
+  AlertTriangle, Award, CalendarDays, Check, ChevronLeft, ChevronRight, Download, Eye, FileText,
+  GraduationCap, History, LockKeyhole, MessageSquare, Pencil, Plus, Save, Search, Settings2,
+  ShieldCheck, Sparkles, X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
@@ -13,9 +14,11 @@ import { useRecoverableDraft } from '../lib/recoverable-drafts';
 import { PdfPreviewDialog } from '../components/PdfPreviewDialog';
 import {
   documentVerificationUrl,
-  prepareOfficialDocument,
+  listAcademicReportDocuments,
+  prepareAcademicReportDocument,
   savePdfBlob,
   storeOfficialDocument,
+  type AcademicReportDocument,
 } from '../lib/official-documents';
 import './GradesStudentReports.css';
 
@@ -93,6 +96,7 @@ const BUILT_IN_TEMPLATES: Omit<ReportTemplate, 'id' | 'school_id'>[] = [
 const DEFAULT_BOUNDARIES: Record<string, number> = {
   'A*': 90, A: 80, B: 70, C: 60, D: 50, E: 40, U: 0,
 };
+const MAX_CLASS_REPORT_STUDENTS = 100;
 const EMPTY_FORM: ResultForm = {
   student_id: '', assessment_id: '', marks_obtained: '', assessment_date: new Date().toISOString().slice(0, 10),
   teacher_comment: '', correction_reason: '',
@@ -123,6 +127,11 @@ function formatDate(date: string) {
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
     day: 'numeric', month: 'short', year: 'numeric',
   });
+}
+
+function formatReportPeriod(fromDate: string, toDate: string) {
+  if (!fromDate && !toDate) return 'All published results';
+  return `${fromDate ? formatDate(fromDate) : 'All dates'} to ${toDate ? formatDate(toDate) : 'Present'}`;
 }
 
 function gradeFor(percentage: number, boundaries: Record<string, number>) {
@@ -213,6 +222,7 @@ function drawReportPage(
   verificationQr?: string,
   documentReference?: string,
   logoData?: { data: string; format: 'PNG' | 'JPEG' },
+  reportPeriod = 'All published results',
 ) {
   const width = pdf.internal.pageSize.getWidth();
   const height = pdf.internal.pageSize.getHeight();
@@ -285,7 +295,9 @@ function drawReportPage(
   pdf.setTextColor(113, 120, 140);
   pdf.text(`Student ID  ${student.student_number}`, margin + 10, y + 17);
   pdf.text(`Report date  ${new Date().toLocaleDateString()}`, width - margin - 10, y + 17, { align: 'right' });
-  y += 38;
+  pdf.setFontSize(8);
+  pdf.text(`Assessment window  ${reportPeriod}`, margin + 10, y + 31, { maxWidth: width - margin * 2 - 20 });
+  y += 50;
 
   const totalMarks = studentResults.reduce((total, result) => total + Number(result.marks_obtained), 0);
   const possibleMarks = studentResults.reduce((total, result) => total + Number(result.maximum_marks), 0);
@@ -561,6 +573,19 @@ export function GradesResultsPage() {
   const [previewFilename, setPreviewFilename] = useState('');
   const [reportTask, setReportTask] = useState('');
   const reportTaskRef = useRef(false);
+  const [reportClassId, setReportClassId] = useState('');
+  const [reportStudentId, setReportStudentId] = useState('');
+  const [reportStudentSearch, setReportStudentSearch] = useState('');
+  const [reportFromDate, setReportFromDate] = useState('');
+  const [reportToDate, setReportToDate] = useState('');
+  const [reportHistory, setReportHistory] = useState<AcademicReportDocument[]>([]);
+  const [reportHistorySearch, setReportHistorySearch] = useState('');
+  const [reportHistoryQuery, setReportHistoryQuery] = useState('');
+  const [reportHistoryPage, setReportHistoryPage] = useState(0);
+  const [reportHistoryCount, setReportHistoryCount] = useState(0);
+  const [reportHistoryLoading, setReportHistoryLoading] = useState(false);
+  const [reportHistoryError, setReportHistoryError] = useState('');
+  const [archiveTask, setArchiveTask] = useState('');
   const reportDraft = useRecoverableDraft({
     schoolId,
     userId: user?.id,
@@ -589,6 +614,14 @@ export function GradesResultsPage() {
       setResults([]);
       setStudents([]);
       setClasses([]);
+      setReportHistory([]);
+      setReportClassId('');
+      setReportStudentId('');
+      setReportFromDate('');
+      setReportToDate('');
+      setReportHistoryPage(0);
+      setPreviewUrl('');
+      setPreviewFilename('');
       try {
         const client = requireSupabase();
         if (role === 'student' && !user?.id) {
@@ -660,12 +693,26 @@ export function GradesResultsPage() {
       && (!studentFilter || result.student_id === studentFilter)
       && (!assessmentFilter || result.assessment_id === assessmentFilter);
   });
-  const publishedResults = results.filter((result) => result.status === 'published');
-  const selectedReportStudent = studentsById.get(studentFilter);
+  const publishedResults = useMemo(() => results.filter((result) => result.status === 'published'), [results]);
+  const publishedStudentIds = useMemo(
+    () => new Set(publishedResults.map((result) => result.student_id)),
+    [publishedResults],
+  );
+  const reportEligibleStudents = useMemo(() => students.filter((student) =>
+    publishedStudentIds.has(student.id)
+    && (!reportClassId || student.class_id === reportClassId)
+    && `${student.first_name} ${student.last_name} ${student.student_number}`
+      .toLowerCase().includes(reportStudentSearch.trim().toLowerCase())),
+  [publishedStudentIds, reportClassId, reportStudentSearch, students]);
+  const selectedReportStudent = studentsById.get(reportStudentId);
   const selectedStudentReportResults = useMemo(() => publishedResults
-    .filter((result) => result.student_id === studentFilter)
+    .filter((result) => result.student_id === reportStudentId
+      && (!reportFromDate || result.assessment_date >= reportFromDate)
+      && (!reportToDate || result.assessment_date <= reportToDate))
     .sort((left, right) => left.assessment_date.localeCompare(right.assessment_date)),
-  [publishedResults, studentFilter]);
+  [publishedResults, reportFromDate, reportStudentId, reportToDate]);
+  const reportDateRangeInvalid = Boolean(reportFromDate && reportToDate && reportFromDate > reportToDate);
+  const reportPeriod = formatReportPeriod(reportFromDate, reportToDate);
   const selectedReportMarks = selectedStudentReportResults.reduce((total, result) => total + Number(result.marks_obtained), 0);
   const selectedReportMaximum = selectedStudentReportResults.reduce((total, result) => total + Number(result.maximum_marks), 0);
   const selectedReportAverage = selectedReportMaximum ? selectedReportMarks / selectedReportMaximum * 100 : 0;
@@ -719,6 +766,32 @@ export function GradesResultsPage() {
     contact_phone: documentBranding.contact_phone ?? activeMembership?.school.contact_phone,
     website: documentBranding.website ?? activeMembership?.school.website,
   };
+
+  useEffect(() => {
+    if (activeView !== 'reports' || !schoolId || !canRecordResults) return;
+    let active = true;
+    setReportHistoryLoading(true);
+    setReportHistoryError('');
+    void listAcademicReportDocuments(schoolId, {
+      search: reportHistoryQuery,
+      studentId: reportStudentId || undefined,
+      offset: reportHistoryPage * 10,
+      limit: 10,
+    }).then((documents) => {
+      if (!active) return;
+      setReportHistory(documents);
+      setReportHistoryCount(documents[0]?.total_count ?? 0);
+    }).catch((historyError: unknown) => {
+      if (!active) return;
+      console.error('Could not load student academic report history.', historyError);
+      setReportHistory([]);
+      setReportHistoryCount(0);
+      setReportHistoryError('Report history could not be loaded. Check your school access and try again.');
+    }).finally(() => {
+      if (active) setReportHistoryLoading(false);
+    });
+    return () => { active = false; };
+  }, [activeView, canRecordResults, reportHistoryPage, reportHistoryQuery, reportStudentId, schoolId]);
 
   useEffect(() => {
     if (!previewUrl) return;
@@ -971,15 +1044,21 @@ export function GradesResultsPage() {
     }
   }
 
-  async function downloadStudentReport(studentId: string) {
+  async function downloadStudentReport(studentId: string, useReportDateRange = true) {
     if (reportTaskRef.current) return;
+    if (useReportDateRange && reportDateRangeInvalid) {
+      setError('The report start date must be on or before its end date.');
+      return;
+    }
     const student = studentsById.get(studentId);
     if (!student) {
       setError('Select a student with published results before downloading a report.');
       return;
     }
     const rows = publishedResults
-      .filter((result) => result.student_id === studentId)
+      .filter((result) => result.student_id === studentId
+        && (!useReportDateRange || !reportFromDate || result.assessment_date >= reportFromDate)
+        && (!useReportDateRange || !reportToDate || result.assessment_date <= reportToDate))
       .sort((left, right) => left.assessment_date.localeCompare(right.assessment_date));
     if (!rows.length) {
       setError('This student has no published results to include in a report.');
@@ -993,9 +1072,10 @@ export function GradesResultsPage() {
       const { jsPDF: PdfDocument } = await import('jspdf');
       const pdf = new PdfDocument({ unit: 'pt', format: 'a4' });
       const reportTemplate = activeTemplate;
+      const issuedReportPeriod = useReportDateRange ? reportPeriod : formatReportPeriod('', '');
       const resultsPageCount = Math.ceil(rows.length / 10);
       if (!schoolId) throw new Error('Choose an active school before issuing a student report.');
-      const prepared = await prepareOfficialDocument(schoolId, 'academic_report', studentId);
+      const prepared = await prepareAcademicReportDocument(schoolId, studentId);
       const verificationUrl = documentVerificationUrl(prepared.token);
       const verificationQr = await QRCode.toDataURL(verificationUrl, {
         errorCorrectionLevel: 'Q', margin: 1, width: 280,
@@ -1012,7 +1092,7 @@ export function GradesResultsPage() {
         if (pageIndex > 0) pdf.addPage();
         drawReportPage(
           pdf, student, rows, assessmentsById, reportTemplate, pdfSchool,
-          boundaries, pageIndex, pageCount, verificationQr, prepared.reference, reportLogo ?? undefined,
+          boundaries, pageIndex, pageCount, verificationQr, prepared.reference, reportLogo ?? undefined, issuedReportPeriod,
         );
       }
       feedbackPages.forEach((blocks, index) => {
@@ -1029,6 +1109,7 @@ export function GradesResultsPage() {
       savePdfBlob(output, filename);
       setPreviewUrl(URL.createObjectURL(output));
       setPreviewFilename(filename);
+      setReportHistoryPage(0);
       setNotice(`Issued ${prepared.reference} · version ${prepared.version}. Report downloaded and its authenticity QR is active.`);
     } catch (pdfError) {
       console.error('Could not issue the student academic report.', pdfError);
@@ -1041,8 +1122,19 @@ export function GradesResultsPage() {
 
   async function downloadAllReports() {
     if (reportTaskRef.current) return;
+    if (!reportClassId) {
+      setError('Choose a class before creating a combined report PDF.');
+      return;
+    }
+    if (reportDateRangeInvalid) {
+      setError('The report start date must be on or before its end date.');
+      return;
+    }
     const grouped = new Map<string, Result[]>();
-    for (const result of publishedResults) {
+    for (const result of publishedResults.filter((item) =>
+      (!reportFromDate || item.assessment_date >= reportFromDate)
+      && (!reportToDate || item.assessment_date <= reportToDate))) {
+      if (studentsById.get(result.student_id)?.class_id !== reportClassId) continue;
       const studentResults = grouped.get(result.student_id) ?? [];
       studentResults.push(result);
       grouped.set(result.student_id, studentResults);
@@ -1052,7 +1144,11 @@ export function GradesResultsPage() {
       .filter((student): student is Student => Boolean(student))
       .sort((left, right) => left.last_name.localeCompare(right.last_name) || left.first_name.localeCompare(right.first_name));
     if (!reportStudents.length) {
-      setError('There are no published student results to include in a report download.');
+      setError('This class has no published results in the selected date range.');
+      return;
+    }
+    if (reportStudents.length > MAX_CLASS_REPORT_STUDENTS) {
+      setError(`This class has ${reportStudents.length} students with results. Narrow the date range to export no more than ${MAX_CLASS_REPORT_STUDENTS} students at a time.`);
       return;
     }
     reportTaskRef.current = true;
@@ -1062,6 +1158,12 @@ export function GradesResultsPage() {
     try {
       const { jsPDF: PdfDocument } = await import('jspdf');
       const pdf = new PdfDocument({ unit: 'pt', format: 'a4' });
+      let reportLogo: { data: string; format: 'PNG' | 'JPEG' } | null = null;
+      try {
+        reportLogo = await loadReportLogo(pdfSchool.logo_path ?? null);
+      } catch (logoError) {
+        console.warn('School logo was omitted from the combined academic report.', logoError);
+      }
       reportStudents.forEach((student, studentIndex) => {
         if (studentIndex > 0) pdf.addPage();
         const rows = (grouped.get(student.id) ?? []).sort((left, right) => left.assessment_date.localeCompare(right.assessment_date));
@@ -1070,21 +1172,68 @@ export function GradesResultsPage() {
         const pageCount = resultsPageCount + feedbackPages.length;
         for (let pageIndex = 0; pageIndex < resultsPageCount; pageIndex += 1) {
           if (pageIndex > 0) pdf.addPage();
-          drawReportPage(pdf, student, rows, assessmentsById, activeTemplate, pdfSchool, boundaries, pageIndex, pageCount);
+          drawReportPage(pdf, student, rows, assessmentsById, activeTemplate, pdfSchool, boundaries, pageIndex, pageCount, undefined, undefined, reportLogo ?? undefined, reportPeriod);
         }
         feedbackPages.forEach((blocks, index) => {
           pdf.addPage();
-          drawReportFeedbackPage(pdf, student, blocks, activeTemplate, pdfSchool, resultsPageCount + index + 1, pageCount);
+          drawReportFeedbackPage(pdf, student, blocks, activeTemplate, pdfSchool, resultsPageCount + index + 1, pageCount, undefined, undefined, reportLogo ?? undefined);
         });
       });
-      pdf.save('school-student-reports.pdf');
-      setNotice(`Downloaded ${reportStudents.length} student report${reportStudents.length === 1 ? '' : 's'} in one PDF.`);
+      const className = classes.find((schoolClass) => schoolClass.id === reportClassId)?.name ?? 'class';
+      const safeClassName = className.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-');
+      pdf.save(`student-reports-${safeClassName}.pdf`);
+      setNotice(`Downloaded ${reportStudents.length} student report${reportStudents.length === 1 ? '' : 's'} for ${className} in one PDF.`);
     } catch (pdfError) {
       console.error('Could not create the combined student academic reports.', pdfError);
       setError('The combined student reports could not be created. Please try again.');
     } finally {
       reportTaskRef.current = false;
       setReportTask('');
+    }
+  }
+
+  async function previewArchivedReport(document: AcademicReportDocument) {
+    setArchiveTask(document.id);
+    setReportHistoryError('');
+    try {
+      const { data, error: signedUrlError } = await requireSupabase().storage
+        .from('school-official-documents')
+        .createSignedUrl(document.object_path, 120);
+      if (signedUrlError) throw signedUrlError;
+      if (!data?.signedUrl) throw new Error('A temporary report preview link could not be created.');
+      setPreviewUrl(data.signedUrl);
+      setPreviewFilename(`${document.document_reference}-v${document.version}.pdf`);
+    } catch (archiveError) {
+      console.error('Could not preview the archived student report.', archiveError);
+      setReportHistoryError('This report could not be opened. Your access may have changed; refresh the history and try again.');
+    } finally {
+      setArchiveTask('');
+    }
+  }
+
+  async function downloadArchivedReport(document: AcademicReportDocument) {
+    setArchiveTask(document.id);
+    setReportHistoryError('');
+    try {
+      const filename = `${document.document_reference}-v${document.version}.pdf`;
+      const { data, error: signedUrlError } = await requireSupabase().storage
+        .from('school-official-documents')
+        .createSignedUrl(document.object_path, 120, { download: filename });
+      if (signedUrlError) throw signedUrlError;
+      if (!data?.signedUrl) throw new Error('A temporary report download link could not be created.');
+      const response = await fetch(data.signedUrl);
+      if (!response.ok) throw new Error(`The archived report download failed (${response.status}).`);
+      const pdf = await response.blob();
+      if (pdf.type !== 'application/pdf' || pdf.size > 20 * 1024 * 1024) {
+        throw new Error('The archived report is not a valid PDF within the allowed file size.');
+      }
+      savePdfBlob(pdf, filename);
+      setNotice(`Downloaded ${document.document_reference}, version ${document.version}.`);
+    } catch (archiveError) {
+      console.error('Could not download the archived student report.', archiveError);
+      setReportHistoryError('This report could not be downloaded. Check your connection and permissions, then try again.');
+    } finally {
+      setArchiveTask('');
     }
   }
 
@@ -1229,7 +1378,7 @@ export function GradesResultsPage() {
                     {canCorrect && <button className="icon-button" aria-label={result.status === 'draft' ? 'Edit result' : 'Correct result'} title={result.status === 'draft' ? 'Edit result' : 'Correct result'} onClick={() => editResult(result)}><Pencil size={14} /></button>}
                     {canManage && result.status === 'draft' && <button className="icon-button grades-approve" aria-label="Approve result" title="Approve result" onClick={() => void updateStatus(result, 'approved')}><Check size={15} /></button>}
                     {canManage && result.status === 'approved' && <button className="icon-button grades-publish" aria-label="Publish result" title="Publish result" onClick={() => void updateStatus(result, 'published')}><Sparkles size={14} /></button>}
-                    {canRecordResults && result.status === 'published' && <button className="icon-button" aria-label="Download student report" title="Download student report" onClick={() => void downloadStudentReport(result.student_id)}><Download size={14} /></button>}
+                    {canRecordResults && result.status === 'published' && <button className="icon-button" aria-label="Download student report" title="Download student report" onClick={() => void downloadStudentReport(result.student_id, false)}><Download size={14} /></button>}
                     {canManage && resultRevisions.length > 0 && <button className="icon-button" aria-label="View correction history" title="View correction history" onClick={() => setExpandedAuditResult((current) => current === result.id ? '' : result.id)}><History size={14} /></button>}
                   </div></td>
                 </tr>{expandedAuditResult === result.id && <tr className="grades-audit-row"><td colSpan={7}><div className="grades-audit-history"><strong><History size={14} /> Correction history</strong>{resultRevisions.map((revision, index) => <article key={`${revision.result_id}-${revision.created_at}-${index}`}><span>{formatDate(revision.created_at.slice(0, 10))}</span><span>Previous mark: {Number(revision.previous_marks).toFixed(1)}</span><span>{revision.previous_comment ? `Previous comment: ${revision.previous_comment}` : 'No previous teacher comment'}</span><em>Reason: {revision.reason}</em></article>)}</div></td></tr>}</Fragment>;
@@ -1241,59 +1390,69 @@ export function GradesResultsPage() {
 
       {activeView === 'reports' && (
         <div className="student-reports-workspace">
-          <section className="student-reports-intro content-card">
-            <div className="student-reports-intro-copy">
-              <span className="student-reports-icon"><FileText size={19} /></span>
-              <div>
-                <span className="eyebrow">Published academic results</span>
-                <h2>Student reports</h2>
-                <p>Create individual, school-branded academic reports or export all students with published results in one PDF.</p>
-              </div>
+          <header className="student-reports-masthead">
+            <div>
+              <span className="student-reports-kicker"><ShieldCheck size={14} /> CONFIDENTIAL ACADEMIC RECORDS</span>
+              <h2>Student reports</h2>
+              <p>Create, preview and retrieve school-branded reports from published assessment results.</p>
             </div>
-            <div className="student-reports-total"><strong>{publishedResults.length}</strong><span>published result{publishedResults.length === 1 ? '' : 's'}</span></div>
-          </section>
+            <div className="student-reports-metric" aria-label={`${publishedResults.length} published assessment results`}>
+              <strong>{publishedResults.length}</strong>
+              <span>published assessment results</span>
+            </div>
+          </header>
 
-          <div className="student-reports-grid">
-            <section className="content-card student-report-actions-panel" aria-labelledby="student-report-actions-title">
-              <div className="student-reports-section-heading">
-                <div><span className="eyebrow">Generate a report</span><h2 id="student-report-actions-title">Choose a student</h2></div>
-                <span className="student-report-format"><FileText size={14} /> A4 PDF</span>
-              </div>
-              <p className="student-reports-help">Reports use published marks and teacher feedback only. Individual reports include an authenticity reference and QR code.</p>
-              <label className="field student-report-student-select">
-                <span>Student with published results</span>
-                <select value={studentFilter} onChange={(event) => setStudentFilter(event.target.value)}>
-                  <option value="">Select a student</option>
-                  {students.filter((student) => publishedResults.some((result) => result.student_id === student.id))
-                    .map((student) => <option key={student.id} value={student.id}>{student.first_name} {student.last_name} · {student.student_number}</option>)}
+          <section className="student-report-filters content-card" aria-label="Report filters">
+            <div className="student-report-filter-heading">
+              <div><span className="eyebrow">Build a report</span><h3>Choose the student and reporting window</h3></div>
+              <span className="student-report-format"><FileText size={14} /> A4 PDF</span>
+            </div>
+            <div className="student-report-filter-grid">
+              <label className="field">
+                <span>Class</span>
+                <select value={reportClassId} onChange={(event) => {
+                  const classId = event.target.value;
+                  setReportClassId(classId);
+                  const currentStudent = studentsById.get(reportStudentId);
+                  if (classId && currentStudent?.class_id !== classId) {
+                    setReportStudentId('');
+                    setReportHistoryPage(0);
+                  }
+                }}>
+                  <option value="">All available classes</option>
+                  {classes.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</option>)}
                 </select>
               </label>
-              {selectedReportStudent && (
-                <div className="student-report-selection" aria-live="polite">
-                  <span className="student-report-avatar" aria-hidden="true">{selectedReportStudent.first_name.slice(0, 1)}{selectedReportStudent.last_name.slice(0, 1)}</span>
-                  <span><strong>{selectedReportStudent.first_name} {selectedReportStudent.last_name}</strong><small>{selectedReportStudent.student_number} · {selectedStudentReportResults.length} published assessment{selectedStudentReportResults.length === 1 ? '' : 's'}</small></span>
-                  <ShieldCheck size={17} aria-hidden="true" />
-                </div>
-              )}
-              <button
-                type="button"
-                className="button button-primary student-report-generate"
-                disabled={!studentFilter || !selectedStudentReportResults.length || Boolean(reportTask)}
-                onClick={() => void downloadStudentReport(studentFilter)}
-              >
-                <Download size={16} />
-                {reportTask === `student:${studentFilter}` ? 'Preparing student report…' : 'Generate student report'}
-              </button>
-              <div className="student-report-divider"><span>or</span></div>
-              <button type="button" className="button button-quiet student-report-batch" disabled={!publishedResults.length || Boolean(reportTask)} onClick={() => void downloadAllReports()}>
-                <Download size={16} /> {reportTask === 'all' ? 'Preparing combined PDF…' : 'Download all published reports'}
-              </button>
-              <p className="student-reports-footnote">The combined PDF includes every student with published results. Each report begins on a new page.</p>
-            </section>
+              <label className="field student-report-search-field">
+                <span>Find a student</span>
+                <span className="student-report-search-input"><Search size={16} /><input type="search" value={reportStudentSearch} onChange={(event) => setReportStudentSearch(event.target.value)} placeholder="Name or student number" /></span>
+              </label>
+              <label className="field">
+                <span>Student with published results</span>
+                <select value={reportStudentId} onChange={(event) => {
+                  setReportStudentId(event.target.value);
+                  setReportHistoryPage(0);
+                }}>
+                  <option value="">Select a student</option>
+                  {reportEligibleStudents.map((student) => <option key={student.id} value={student.id}>{student.last_name}, {student.first_name} · {student.student_number}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>From assessment date</span>
+                <span className="student-report-date-input"><CalendarDays size={15} /><input type="date" value={reportFromDate} onChange={(event) => setReportFromDate(event.target.value)} /></span>
+              </label>
+              <label className="field">
+                <span>Through assessment date</span>
+                <span className="student-report-date-input"><CalendarDays size={15} /><input type="date" value={reportToDate} onChange={(event) => setReportToDate(event.target.value)} /></span>
+              </label>
+            </div>
+            {reportDateRangeInvalid && <p className="student-report-inline-error" role="alert">The start date must be on or before the end date.</p>}
+          </section>
 
-            <section className="content-card student-report-preview-panel" aria-labelledby="student-report-preview-title">
-              <div className="student-reports-section-heading">
-                <div><span className="eyebrow">Report design</span><h2 id="student-report-preview-title">Live report preview</h2></div>
+          <div className="student-report-builder-grid">
+            <section className="student-report-preview-panel content-card" aria-labelledby="student-report-preview-title">
+              <div className="student-report-panel-heading">
+                <div><span className="eyebrow">Document preview</span><h3 id="student-report-preview-title">First page</h3></div>
                 <label className="student-report-template-select">
                   <span className="sr-only">Report template</span>
                   <select value={selectedTemplate} onChange={(event) => setSelectedTemplate(event.target.value)}>
@@ -1302,8 +1461,8 @@ export function GradesResultsPage() {
                   </select>
                 </label>
               </div>
-              {selectedReportStudent ? (
-                <div className={`student-report-paper report-preview-${activeTemplate.layout}`} style={{ '--report-accent': activeTemplate.accent_color } as React.CSSProperties}>
+              {selectedReportStudent && selectedStudentReportResults.length > 0 && !reportDateRangeInvalid ? (
+                <div className={`student-report-paper report-preview-${activeTemplate.layout}`} style={{ '--report-accent': activeTemplate.accent_color || pdfSchool.primary_color || '#087e83' } as React.CSSProperties}>
                   <header className="student-report-paper-header">
                     <span className="student-report-school-mark" aria-hidden="true">{pdfSchool.name.slice(0, 1).toUpperCase()}</span>
                     <span className="student-report-school-name">{pdfSchool.name}</span>
@@ -1311,7 +1470,7 @@ export function GradesResultsPage() {
                   </header>
                   <div className="student-report-paper-meta">
                     <div><span>STUDENT</span><strong>{selectedReportStudent.first_name} {selectedReportStudent.last_name}</strong><small>{selectedReportStudent.student_number}</small></div>
-                    <div><span>REPORT DATE</span><strong>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date())}</strong></div>
+                    <div><span>ASSESSMENT WINDOW</span><strong>{reportPeriod}</strong></div>
                   </div>
                   <div className="student-report-paper-stats">
                     <div><span>ASSESSMENTS</span><strong>{selectedStudentReportResults.length}</strong></div>
@@ -1321,14 +1480,14 @@ export function GradesResultsPage() {
                   </div>
                   <div className="student-report-paper-results">
                     <h3>Assessment results</h3>
-                    {selectedStudentReportResults.slice(0, 3).map((result) => {
+                    {selectedStudentReportResults.slice(0, 10).map((result) => {
                       const assessment = assessmentsById.get(result.assessment_id);
                       return <article key={result.id}>
                         <span><strong>{assessment?.subject || 'Assessment'}</strong><small>{assessment?.title || 'Assessment'} · {formatDate(result.assessment_date)}</small></span>
                         <strong>{Number(result.marks_obtained).toFixed(1)} / {Number(result.maximum_marks).toFixed(1)}<small>{Number(result.percentage).toFixed(1)}% · {gradeFor(Number(result.percentage), boundaries)}</small></strong>
                       </article>;
                     })}
-                    {selectedStudentReportResults.length > 3 && <p className="student-report-more">+ {selectedStudentReportResults.length - 3} more assessment{selectedStudentReportResults.length - 3 === 1 ? '' : 's'} in the PDF</p>}
+                    {selectedStudentReportResults.length > 10 && <p className="student-report-more">+ {selectedStudentReportResults.length - 10} assessment{selectedStudentReportResults.length - 10 === 1 ? '' : 's'} continue on the next page.</p>}
                   </div>
                   {selectedStudentReportResults.some((result) => result.teacher_comment.trim()) && (
                     <div className="student-report-paper-feedback"><strong>Teacher feedback</strong><span>{selectedStudentReportResults.find((result) => result.teacher_comment.trim())?.teacher_comment}</span></div>
@@ -1338,19 +1497,113 @@ export function GradesResultsPage() {
               ) : (
                 <div className="student-report-preview-empty">
                   <span><FileText size={22} /></span>
-                  <strong>Select a student to preview their report</strong>
-                  <p>The preview uses that student’s published results and the selected report design.</p>
+                  <strong>{reportDateRangeInvalid ? 'Review the assessment dates' : 'Choose a student to preview'}</strong>
+                  <p>{reportDateRangeInvalid ? 'The start date must be on or before the end date.' : 'The first-page preview uses this student’s published results and the selected template.'}</p>
                 </div>
               )}
-              <p className="grades-template-note"><Check size={14} /> {templates.some((template) => template.id === selectedTemplate) ? 'School template' : 'Campus Connect design'} · Individual PDFs include an authenticity QR and protected official copy.</p>
+              <p className="student-report-preview-note"><Check size={14} /> Preview shows the first page. Open the generated PDF for the complete, paginated report.</p>
+            </section>
+
+            <section className="student-report-actions-panel content-card" aria-labelledby="student-report-actions-title">
+              <div className="student-report-panel-heading">
+                <div><span className="eyebrow">Export</span><h3 id="student-report-actions-title">Generate PDFs</h3></div>
+                <ShieldCheck size={18} aria-hidden="true" />
+              </div>
+              <div className="student-report-action-card">
+                <span className="student-report-action-icon"><FileText size={18} /></span>
+                <strong>Individual academic report</strong>
+                <p>Creates a school-branded PDF, a protected official copy and an authenticity QR.</p>
+                <button
+                  type="button"
+                  className="button button-primary student-report-generate"
+                  disabled={!reportStudentId || !selectedStudentReportResults.length || reportDateRangeInvalid || Boolean(reportTask)}
+                  onClick={() => void downloadStudentReport(reportStudentId)}
+                >
+                  <Download size={16} />
+                  {reportTask === `student:${reportStudentId}` ? 'Preparing report…' : 'Generate student report'}
+                </button>
+              </div>
+              <div className="student-report-action-card student-report-batch-card">
+                <span className="student-report-action-icon"><GraduationCap size={18} /></span>
+                <strong>Class report bundle</strong>
+                <p>Combines eligible published reports for the selected class and date window. Up to 100 students per PDF.</p>
+                <button
+                  type="button"
+                  className="button button-quiet student-report-batch"
+                  disabled={!reportClassId || !publishedResults.length || reportDateRangeInvalid || Boolean(reportTask)}
+                  onClick={() => void downloadAllReports()}
+                >
+                  <Download size={16} />
+                  {reportTask === 'all' ? 'Preparing class PDF…' : 'Download class bundle'}
+                </button>
+              </div>
+              <p className="student-reports-footnote"><LockKeyhole size={13} /> Only published assessment results are included. Class bundles are generated on this device; individual reports are archived privately.</p>
             </section>
           </div>
+
+          <section className="student-report-history content-card" aria-labelledby="student-report-history-title">
+            <div className="student-report-history-heading">
+              <div><span className="eyebrow">Protected archive</span><h3 id="student-report-history-title">Generated report history</h3><p>Previously issued individual reports, restricted to your school access.</p></div>
+              <span className="student-report-history-count">{reportHistoryCount} record{reportHistoryCount === 1 ? '' : 's'}</span>
+            </div>
+            <form className="student-report-history-search" onSubmit={(event) => {
+              event.preventDefault();
+              setReportHistoryPage(0);
+              setReportHistoryQuery(reportHistorySearch.trim());
+            }}>
+              <label className="student-report-search-input">
+                <Search size={16} />
+                <span className="sr-only">Search report history</span>
+                <input type="search" value={reportHistorySearch} onChange={(event) => setReportHistorySearch(event.target.value)} placeholder="Search student, number or report reference" />
+              </label>
+              <button className="button button-quiet" type="submit"><Search size={15} />Search archive</button>
+              {reportStudentId && <button className="button button-quiet" type="button" onClick={() => {
+                setReportStudentId('');
+                setReportHistoryPage(0);
+              }}>Show all students</button>}
+            </form>
+            {reportHistoryError && <p className="student-report-inline-error" role="alert">{reportHistoryError}</p>}
+            <div className="table-scroll student-report-history-scroll">
+              <table className="student-report-history-table">
+                <thead><tr><th>Student</th><th>Official reference</th><th>Issued</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {reportHistory.map((document) => (
+                    <tr key={document.id}>
+                      <td><strong>{document.student_name}</strong><small>{document.student_number}</small></td>
+                      <td><strong>{document.document_reference}</strong><small>Version {document.version}</small></td>
+                      <td>{document.issued_at ? formatDate(document.issued_at.slice(0, 10)) : '—'}</td>
+                      <td><span className={`student-report-status status-${document.status}`}>{document.status === 'superseded' ? 'Superseded' : 'Issued'}</span></td>
+                      <td><div className="student-report-history-actions">
+                        <button type="button" className="icon-button" aria-label={`Preview ${document.document_reference}`} title="Preview PDF" disabled={archiveTask === document.id} onClick={() => void previewArchivedReport(document)}><Eye size={15} /></button>
+                        <button type="button" className="icon-button" aria-label={`Download ${document.document_reference}`} title="Download PDF" disabled={archiveTask === document.id} onClick={() => void downloadArchivedReport(document)}><Download size={15} /></button>
+                      </div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!reportHistoryLoading && !reportHistory.length && (
+                <div className="student-report-history-empty">
+                  <History size={22} />
+                  <strong>{reportHistoryQuery ? 'No reports match this search' : 'No issued reports yet'}</strong>
+                  <span>{reportHistoryQuery ? 'Try another student name, student number or report reference.' : 'Individual reports you issue will appear here.'}</span>
+                </div>
+              )}
+              {reportHistoryLoading && <div className="student-report-history-empty" role="status">Loading protected report history…</div>}
+            </div>
+            {reportHistoryCount > 10 && <nav className="student-report-pagination" aria-label="Report history pages">
+              <span>Page {reportHistoryPage + 1} of {Math.ceil(reportHistoryCount / 10)}</span>
+              <div>
+                <button type="button" className="button button-quiet" disabled={reportHistoryPage === 0 || reportHistoryLoading} onClick={() => setReportHistoryPage((page) => page - 1)}><ChevronLeft size={15} />Previous</button>
+                <button type="button" className="button button-quiet" disabled={(reportHistoryPage + 1) * 10 >= reportHistoryCount || reportHistoryLoading} onClick={() => setReportHistoryPage((page) => page + 1)}>Next<ChevronRight size={15} /></button>
+              </div>
+            </nav>}
+          </section>
         </div>
       )}
 
       {activeView === 'settings' && isSchoolAdmin && (
-        <div className="grades-settings-layout">
-          <section className="content-card">
+        <div className="grades-settings-layout student-report-settings-layout">
+          <section className="content-card student-report-settings-card">
             <div className="section-heading"><div><span className="eyebrow">School-wide settings</span><h2>Grading scale &amp; report template</h2></div><Award size={18} className="muted-icon" /></div>
             <form onSubmit={(event) => void saveGradingAndReportSettings(event)}>
               <label className="field"><span>Grading style</span><select value={gradingScale} onChange={(event) => setGradingScale(event.target.value as GradingScale['grading_scale'])}><option value="percentage">Percentage bands</option><option value="letter">Letter grades</option><option value="gpa">GPA bands</option><option value="custom">Custom school scale</option></select></label>
@@ -1371,14 +1624,14 @@ export function GradesResultsPage() {
               <div className="grades-settings-save"><button className="button button-primary" disabled={saving}><Save size={14} />{saving ? 'Saving…' : 'Save school settings'}</button></div>
             </form>
           </section>
-          <section className="content-card">
+          <section className="content-card student-report-settings-card">
             <div className="section-heading"><div><span className="eyebrow">Make it yours</span><h2>Create a school template</h2></div><MessageSquare size={17} className="muted-icon" /></div>
             <p className="grades-custom-help">Start from one of our five original layouts, then save a school-branded version with your own title, colors, and message.</p>
             <div className={`student-report-settings-preview report-preview-${templateDraft.layout}`} style={{ '--report-accent': templateDraft.accent_color } as React.CSSProperties}>
-              <span>{pdfSchool.name}</span>
-              <strong>{templateDraft.title || 'Report title'}</strong>
-              <small>{templateDraft.subtitle || 'Academic achievement & progress'}</small>
-              <i />
+              <header><span>{pdfSchool.name.slice(0, 1).toUpperCase()}</span><strong>{pdfSchool.name}</strong><small>A4 · ACADEMIC REPORT</small></header>
+              <div><small>REPORT TITLE</small><strong>{templateDraft.title || 'Report title'}</strong><p>{templateDraft.subtitle || 'Academic achievement & progress'}</p></div>
+              <div aria-hidden="true"><i /><i /><i /></div>
+              <footer>{templateDraft.footer || 'Confidential student report'}</footer>
             </div>
             <form onSubmit={(event) => void saveCustomTemplate(event)}>
               <label className="field"><span>Template name</span><input required maxLength={60} value={templateDraft.name} onChange={(event) => setTemplateDraft((current) => ({ ...current, name: event.target.value }))} placeholder="e.g. Senior school report" /></label>
