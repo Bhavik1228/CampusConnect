@@ -84,6 +84,15 @@ function colorFromHex(value: string | null): [number, number, number] {
   ];
 }
 
+function formatBookletDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${value}T00:00:00Z`));
+}
+
 function printable(value: string) {
   return value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -347,68 +356,127 @@ function createBookletPdf(
     author: school.name,
   });
 
+  doc.setFillColor(247, 249, 250);
+  doc.rect(0, 0, width, height, 'F');
   doc.setFillColor(20, 43, 73);
-  doc.rect(0, 0, width, 54, 'F');
+  doc.rect(0, 0, width, 62, 'F');
   doc.setFillColor(...accent);
-  doc.rect(0, 54, width, 2, 'F');
+  doc.rect(0, 62, width, 2, 'F');
+  const logoBox = { x: MARGIN + 2, y: 8, width: 40, height: 40 };
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(255, 255, 255);
+  doc.roundedRect(logoBox.x, logoBox.y, logoBox.width, logoBox.height, 2, 2, 'FD');
   if (schoolLogo) {
-    const logoBox = { x: MARGIN + 3, y: 10, width: 35, height: 35 };
     const logoProperties = doc.getImageProperties(schoolLogo);
-    const scale = Math.min(logoBox.width / logoProperties.width, logoBox.height / logoProperties.height);
+    const imageBox = { x: logoBox.x + 3, y: logoBox.y + 3, width: logoBox.width - 6, height: logoBox.height - 6 };
+    const scale = Math.min(imageBox.width / logoProperties.width, imageBox.height / logoProperties.height);
     const logoWidth = logoProperties.width * scale;
     const logoHeight = logoProperties.height * scale;
-    doc.addImage(schoolLogo, 'PNG', logoBox.x + (logoBox.width - logoWidth) / 2, logoBox.y + (logoBox.height - logoHeight) / 2, logoWidth, logoHeight);
+    doc.addImage(schoolLogo, 'PNG', imageBox.x + (imageBox.width - logoWidth) / 2, imageBox.y + (imageBox.height - logoHeight) / 2, logoWidth, logoHeight);
   } else {
-    doc.setFillColor(255, 255, 255);
-    doc.circle(MARGIN + 20, 27, 16, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(17);
     doc.setTextColor(20, 43, 73);
-    doc.text(printable(school.name).slice(0, 1).toUpperCase() || 'S', MARGIN + 20, 33, { align: 'center' });
+    doc.text(printable(school.name).slice(0, 1).toUpperCase() || 'S', logoBox.x + logoBox.width / 2, logoBox.y + 25, { align: 'center' });
   }
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
   doc.setTextColor(255, 255, 255);
-  doc.text(printable(school.name), MARGIN + 49, 25, { maxWidth: width - 2 * MARGIN - 65 });
+  const schoolName = printable(school.name);
+  const schoolNameWidth = width - MARGIN * 2 - 72;
+  while (doc.getFontSize() > 15 && doc.getTextWidth(schoolName) > schoolNameWidth) {
+    doc.setFontSize(doc.getFontSize() - 1);
+  }
+  doc.text(schoolName, MARGIN + 52, 27, { maxWidth: schoolNameWidth });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(224, 232, 241);
-  doc.text('SCHOOL ATTENDANCE BOOKLET', MARGIN + 49, 35);
+  doc.text('SCHOOL ATTENDANCE BOOKLET', MARGIN + 52, 38);
+  doc.setFillColor(...accent);
+  doc.roundedRect(MARGIN + 52, 43, 26, 1.5, 0.75, 0.75, 'F');
+
+  const panel = { x: MARGIN + 2, y: 78, width: width - (MARGIN + 2) * 2, height: 166 };
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(224, 231, 236);
+  doc.roundedRect(panel.x, panel.y, panel.width, panel.height, 3, 3, 'FD');
+  const yearPanel = { x: 282, y: panel.y, width: panel.x + panel.width - 282, height: panel.height };
+  doc.setFillColor(20, 43, 73);
+  doc.roundedRect(yearPanel.x, yearPanel.y, yearPanel.width, yearPanel.height, 3, 3, 'F');
+  doc.setFillColor(...accent);
+  doc.rect(yearPanel.x, yearPanel.y + 3, 2, yearPanel.height - 6, 'F');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(28);
+  doc.setFontSize(8);
+  doc.setTextColor(...accent);
+  doc.text('CLASS ATTENDANCE REGISTER', 24, 98);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(30);
   doc.setTextColor(...INK);
-  doc.text(printable(className), MARGIN + 4, 91);
+  const printableClassName = printable(className);
+  while (doc.getFontSize() > 20 && doc.getTextWidth(printableClassName) > yearPanel.x - 34) {
+    doc.setFontSize(doc.getFontSize() - 1);
+  }
+  doc.text(printableClassName, 24, 119);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
   doc.setTextColor(...MUTED);
-  doc.text('Manual class register', MARGIN + 4, 101);
-  doc.setDrawColor(...accent);
-  doc.setLineWidth(1.2);
-  doc.line(MARGIN + 4, 111, width - MARGIN - 4, 111);
+  doc.text('Student roster and daily attendance record', 24, 130);
+  doc.setDrawColor(224, 231, 236);
+  doc.setLineWidth(0.35);
+  doc.line(24, 140, yearPanel.x - 12, 140);
 
   const details = [
-    ['ACADEMIC YEAR', year.name],
     ['FORM TUTOR', tutorName],
-    ['ATTENDANCE BOOK ID', bookId],
-    ['STUDENTS', String(students.length)],
+    ['CLASS STRENGTH', `${students.length} students`],
+    ['BOOKLET ID', bookId],
   ];
-  const cardGap = 9;
-  const cardWidth = (width - (MARGIN + 4) * 2 - cardGap * (details.length - 1)) / details.length;
+  const cardGap = 6;
+  const detailRight = yearPanel.x - 12;
+  const cardWidth = (detailRight - 24 - cardGap * (details.length - 1)) / details.length;
   details.forEach(([label, value], index) => {
-    const x = MARGIN + 4 + index * (cardWidth + cardGap);
-    doc.setFillColor(...PALE);
-    doc.setDrawColor(...BORDER);
-    doc.roundedRect(x, 130, cardWidth, 36, 2, 2, 'FD');
+    const x = 24 + index * (cardWidth + cardGap);
+    doc.setFillColor(247, 249, 250);
+    doc.setDrawColor(230, 235, 239);
+    doc.roundedRect(x, 151, cardWidth, 48, 2, 2, 'FD');
+    doc.setFillColor(...accent);
+    doc.roundedRect(x + 4, 157, 2, 5, 0.8, 0.8, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
     doc.setTextColor(...MUTED);
-    doc.text(label, x + 5, 141);
+    doc.text(label, x + 9, 161);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(index === 2 ? 9 : 12);
+    doc.setFontSize(index === 0 ? 9 : index === 2 ? 7 : 11);
     doc.setTextColor(...INK);
-    doc.text(printable(value), x + 5, 153, { maxWidth: cardWidth - 10 });
+    doc.text(printable(value), x + 5, 180, { maxWidth: cardWidth - 10 });
   });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(...MUTED);
+  doc.text('Includes the class roster and monthly attendance sheets', 24, 218);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(191, 210, 221);
+  doc.text('ACADEMIC YEAR', yearPanel.x + 13, 98);
+  doc.setFontSize(18);
+  doc.setTextColor(255, 255, 255);
+  doc.text(printable(year.name), yearPanel.x + 13, 117, { maxWidth: yearPanel.width - 24 });
+  doc.setDrawColor(80, 105, 129);
+  doc.setLineWidth(0.4);
+  doc.line(yearPanel.x + 13, 128, yearPanel.x + yearPanel.width - 13, 128);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(191, 210, 221);
+  doc.text('SCHOOL YEAR DATES', yearPanel.x + 13, 141);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(255, 255, 255);
+  doc.text(`${formatBookletDate(year.start_date)}  —  ${formatBookletDate(year.end_date)}`, yearPanel.x + 13, 153, { maxWidth: yearPanel.width - 24 });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(191, 210, 221);
+  doc.text('Prepared for daily class use', yearPanel.x + 13, 224);
+
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...MUTED);
