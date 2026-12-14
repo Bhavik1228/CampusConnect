@@ -1,0 +1,96 @@
+.student-reports-workspace { display: grid; gap: 16px; }
+.student-reports-intro {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  padding: 20px 22px; border-color: #d7e6e9; background: linear-gradient(110deg, #f3f9f9, #fff 58%);
+}
+.student-reports-intro-copy { display: flex; align-items: flex-start; gap: 14px; }
+.student-reports-icon { display: grid; width: 42px; height: 42px; flex: none; place-items: center; border-radius: 12px; background: #e2f1f1; color: #087e83; }
+.student-reports-intro .eyebrow, .student-reports-section-heading .eyebrow { display: block; margin-bottom: 4px; color: #087e83; }
+.student-reports-intro h2, .student-reports-section-heading h2 { margin: 0; color: #142b49; font-family: var(--font-display); font-size: 1.15rem; letter-spacing: -.025em; }
+.student-reports-intro-copy p, .student-reports-help { max-width: 620px; margin: 5px 0 0; color: #526477; font-size: .875rem; line-height: 1.55; }
+.student-reports-total { display: grid; min-width: 132px; justify-items: end; gap: 1px; padding-left: 20px; border-left: 1px solid #d9e7e9; }
+.student-reports-total strong { color: #142b49; font-family: var(--font-display); font-size: 1.55rem; line-height: 1.1; }
+.student-reports-total span, .student-reports-help, .student-reports-footnote { color: #607387; font-size: .8125rem; }
+.student-reports-grid { display: grid; grid-template-columns: minmax(265px, .78fr) minmax(0, 1.22fr); align-items: start; gap: 16px; }
+.student-report-actions-panel, .student-report-preview-panel { min-width: 0; padding: 20px; }
+.student-reports-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+.student-report-format { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #dce7ea; border-radius: 8px; background: #f7fafb; color: #526477; font-size: .75rem; font-weight: 650; }
+.student-report-format svg { color: #087e83; }
+.student-reports-help { margin: -4px 0 17px; line-height: 1.55; }
+.student-report-student-select { margin-bottom: 12px; }
+.student-report-student-select select, .student-report-template-select select {
+  width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid #d3dee6;
+  border-radius: 8px; background: #fff; color: #1f2937; font: inherit; font-size: .875rem;
+}
+.student-report-student-select select:focus-visible, .student-report-template-select select:focus-visible { border-color: #087e83; outline: 3px solid rgba(8, 126, 131, .2); outline-offset: 1px; }
+.student-report-selection { display: flex; min-width: 0; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px; border: 1px solid #dce7ea; border-radius: 9px; background: #f7fafb; }
+.student-report-avatar { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border-radius: 50%; background: #e2f1f1; color: #06676b; font-size: .75rem; font-weight: 750; text-transform: uppercase; }
+.student-report-selection > span:nth-child(2) { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.student-report-selection strong { overflow: hidden; color: #142b49; font-size: .875rem; text-overflow: ellipsis; }
+.student-report-selection small { color: #607387; font-size: .75rem; }
+.student-report-selection > svg { flex: none; color: #087e83; }
+.student-report-generate, .student-report-batch { width: 100%; min-height: 44px; }
+.student-report-generate:disabled, .student-report-batch:disabled { cursor: not-allowed; opacity: .56; }
+.student-report-divider { display: flex; align-items: center; gap: 10px; margin: 13px 0; color: #8797a6; font-size: .75rem; }
+.student-report-divider::before, .student-report-divider::after { height: 1px; flex: 1; background: #e6ecef; content: ""; }
+.student-reports-footnote { margin: 11px 0 0; font-size: .75rem; line-height: 1.5; }
+.student-report-template-select { width: min(100%, 180px); flex: none; }
+.student-report-template-select select { min-height: 36px; padding: 0 8px; font-size: .8125rem; }
+.student-report-paper {
+  --report-accent: #087e83; width: min(100%, 610px); min-height: 390px; margin: 0 auto; padding: 19px 21px 14px;
+  border: 1px solid #dfe6eb; border-radius: 7px; background: #fff; box-shadow: 0 7px 22px rgba(20, 43, 73, .08); color: #1f2937;
+}
+.student-report-paper-header { display: grid; grid-template-columns: 31px minmax(0, 1fr); align-items: center; gap: 1px 9px; padding-bottom: 13px; border-bottom: 2px solid var(--report-accent); }
+.student-report-school-mark { display: grid; width: 30px; height: 30px; grid-row: span 2; place-items: center; border-radius: 8px; background: var(--report-accent); color: #fff; font-family: var(--font-display); font-size: .875rem; font-weight: 800; }
+.student-report-school-name { overflow: hidden; color: #506274; font-size: .6875rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.student-report-paper-header > strong { grid-column: 1 / -1; margin-top: 9px; color: #142b49; font-family: var(--font-display); font-size: 1.04rem; line-height: 1.25; overflow-wrap: anywhere; }
+.student-report-paper-header > small { grid-column: 1 / -1; color: #68798b; font-size: .72rem; }
+.student-report-paper-meta { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 0 11px; }
+.student-report-paper-meta > div { display: grid; min-width: 0; gap: 3px; }
+.student-report-paper-meta > div:last-child { text-align: right; }
+.student-report-paper-meta span, .student-report-paper-stats > div > span { color: #748497; font-size: .58rem; font-weight: 750; letter-spacing: .06em; }
+.student-report-paper-meta strong { color: #142b49; font-size: .8rem; overflow-wrap: anywhere; }
+.student-report-paper-meta small { color: #68798b; font-size: .68rem; }
+.student-report-paper-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 13px; }
+.student-report-paper-stats > div { display: grid; min-width: 0; gap: 5px; padding: 8px 7px; border-radius: 6px; background: #f2f7f8; }
+.student-report-paper-stats > div:nth-child(3) { background: var(--report-accent); }
+.student-report-paper-stats > div:nth-child(3) > span, .student-report-paper-stats > div:nth-child(3) > strong { color: #fff; }
+.student-report-paper-stats > div > strong { overflow: hidden; color: var(--report-accent); font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.student-report-paper-results h3 { margin: 0 0 4px; color: #142b49; font-family: var(--font-display); font-size: .78rem; text-transform: uppercase; }
+.student-report-paper-results article { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 8px 2px; border-top: 1px solid #e8edf0; }
+.student-report-paper-results article > span { display: grid; min-width: 0; gap: 2px; }
+.student-report-paper-results article > span > strong, .student-report-paper-results article > strong { color: #29394b; font-size: .7rem; overflow-wrap: anywhere; }
+.student-report-paper-results article small { display: block; margin-top: 2px; color: #6d7f91; font-size: .63rem; font-weight: 500; overflow-wrap: anywhere; }
+.student-report-paper-results article > strong { flex: none; text-align: right; }
+.student-report-more { margin: 6px 0; color: #64788b; font-size: .66rem; }
+.student-report-paper-feedback { display: grid; gap: 4px; margin-top: 9px; padding: 9px 10px; border-left: 3px solid var(--report-accent); background: #f7f9fa; }
+.student-report-paper-feedback strong { color: #29394b; font-size: .67rem; }
+.student-report-paper-feedback span { display: -webkit-box; overflow: hidden; color: #607387; font-size: .66rem; line-height: 1.4; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.student-report-paper-footer { margin-top: 12px; padding-top: 8px; border-top: 1px solid #e8edf0; color: #708194; font-size: .62rem; overflow-wrap: anywhere; }
+.student-report-paper.report-preview-modern .student-report-paper-header, .student-report-paper.report-preview-vibrant .student-report-paper-header { margin: -19px -21px 0; padding: 17px 21px 14px; border-bottom: 0; background: var(--report-accent); }
+.student-report-paper.report-preview-modern .student-report-school-name, .student-report-paper.report-preview-modern .student-report-paper-header > strong, .student-report-paper.report-preview-modern .student-report-paper-header > small,
+.student-report-paper.report-preview-vibrant .student-report-school-name, .student-report-paper.report-preview-vibrant .student-report-paper-header > strong, .student-report-paper.report-preview-vibrant .student-report-paper-header > small { color: #fff; }
+.student-report-paper.report-preview-modern .student-report-school-mark, .student-report-paper.report-preview-vibrant .student-report-school-mark { background: rgba(255,255,255,.18); }
+.student-report-paper.report-preview-academic { border: 2px solid var(--report-accent); }
+.student-report-preview-empty { display: grid; min-height: 300px; justify-items: center; align-content: center; gap: 9px; padding: 24px; border: 1px dashed #cbd9df; border-radius: 8px; background: #fafcfc; text-align: center; }
+.student-report-preview-empty > span { display: grid; width: 43px; height: 43px; place-items: center; border-radius: 12px; background: #e8f3f3; color: #087e83; }
+.student-report-preview-empty strong { color: #142b49; font-size: .875rem; }
+.student-report-preview-empty p { max-width: 320px; margin: 0; color: #607387; font-size: .8125rem; line-height: 1.5; }
+.student-report-preview-panel .grades-template-note { margin-top: 12px; }
+.student-report-settings-preview { --report-accent: #087e83; margin: 0 0 15px; padding: 15px; border: 1px solid #e0e8ed; border-radius: 10px; background: #fbfcfd; }
+.student-report-settings-preview > span { color: #526477; font-size: .75rem; font-weight: 700; }
+.student-report-settings-preview strong { display: block; margin-top: 12px; color: var(--report-accent); font-family: var(--font-display); font-size: 1rem; overflow-wrap: anywhere; }
+.student-report-settings-preview small { display: block; margin-top: 3px; color: #68798b; overflow-wrap: anywhere; }
+.student-report-settings-preview i { display: block; height: 4px; margin-top: 14px; border-radius: 3px; background: var(--report-accent); }
+@media (max-width: 960px) { .student-reports-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .student-reports-intro { align-items: flex-start; flex-direction: column; gap: 14px; padding: 17px; }
+  .student-reports-total { width: 100%; min-width: 0; justify-items: start; padding: 10px 0 0; border-top: 1px solid #d9e7e9; border-left: 0; }
+  .student-reports-section-heading { align-items: flex-start; flex-direction: column; }
+  .student-report-template-select { width: 100%; }
+  .student-report-actions-panel, .student-report-preview-panel { padding: 15px; }
+  .student-report-paper { padding: 15px 13px 12px; }
+  .student-report-paper.report-preview-modern .student-report-paper-header, .student-report-paper.report-preview-vibrant .student-report-paper-header { margin: -15px -13px 0; padding: 15px 13px 12px; }
+  .student-report-paper-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) { .student-report-paper-meta { flex-direction: column; } .student-report-paper-meta > div:last-child { text-align: left; } }
