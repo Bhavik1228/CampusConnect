@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookCopy, Search } from 'lucide-react';
+import { AlertTriangle, BookCopy, CalendarDays, CheckCircle2, Clock3, Search } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '../components/Feedback';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
@@ -18,6 +18,8 @@ type Book = {
 type Checkout = {
   id: string;
   checked_out_at: string;
+  due_at: string;
+  renewal_count: number;
   returned_at: string | null;
   book: Relation<Pick<Book, 'title' | 'authors' | 'cover_url'>>;
 };
@@ -85,7 +87,7 @@ export function StudentLibraryPage() {
           .is('archived_at', null)
           .order('title'),
         client.from('library_checkouts')
-          .select('id,checked_out_at,returned_at,book:school_books(title,authors,cover_url)')
+          .select('id,checked_out_at,due_at,renewal_count,returned_at,book:school_books(title,authors,cover_url)')
           .eq('school_id', schoolId)
           .eq('student_id', student.id)
           .order('checked_out_at', { ascending: false }),
@@ -143,9 +145,11 @@ export function StudentLibraryPage() {
 
   const pendingBookIds = new Set(requests.filter((request) => request.status === 'pending').map((request) => request.book_id));
   const currentLoans = checkouts.filter((checkout) => !checkout.returned_at);
+  const overdueLoans = currentLoans.filter((checkout) => new Date(checkout.due_at).getTime() < Date.now());
+  const approvedRequests = requests.filter((request) => request.status === 'approved').length;
 
-  return <div className="page-stack">
-    <header className="page-heading">
+  return <div className="page-stack student-library-page">
+    <header className="page-heading student-library-heading">
       <div>
         <span className="eyebrow">{activeMembership?.school.name}</span>
         <h1>My library</h1>
@@ -153,66 +157,67 @@ export function StudentLibraryPage() {
       </div>
     </header>
     {error && <ErrorState message={error} />}
-    {notice && <p className="inline-success" role="status">{notice}</p>}
+    {notice && <p className="student-library-notice" role="status"><CheckCircle2 size={15} />{notice}</p>}
     {loading ? <LoadingState label="Loading your library…" /> : <>
-      <section className="content-card library-own-requests">
-        <div className="section-heading">
-          <div><span className="eyebrow">Your loans</span><h2>Books you have borrowed</h2></div>
-          <span className="table-count">{currentLoans.length} current</span>
-        </div>
+      <section className="student-library-summary">
+        <article><span><BookCopy size={18} /></span><div><small>Current loans</small><strong>{currentLoans.length}</strong></div></article>
+        <article><span><AlertTriangle size={18} /></span><div><small>Overdue</small><strong>{overdueLoans.length}</strong></div></article>
+        <article><span><CheckCircle2 size={18} /></span><div><small>Approved requests</small><strong>{approvedRequests}</strong></div></article>
+      </section>
+      <section className="student-library-panel">
+        <div className="student-library-panel-heading"><div><span className="eyebrow">Your loans</span><h2>Books you have borrowed</h2></div><span>{currentLoans.length} current</span></div>
         {currentLoans.length === 0
-          ? <p>You have no books checked out right now.</p>
+          ? <EmptyState title="No books on loan" detail="Browse the catalogue to request a book." />
           : currentLoans.map((checkout) => {
             const book = first(checkout.book);
-            return <article className="library-request-row" key={checkout.id}>
-              <div>
-                <strong>{book?.title ?? 'Book record unavailable'}</strong>
-                <small>Checked out {formatDate(checkout.checked_out_at)} · Return date not set by the library</small>
-              </div>
-              <span className="library-request-status pending">On loan</span>
+            const overdue = new Date(checkout.due_at).getTime() < Date.now();
+            return <article className={`student-loan-row${overdue ? ' overdue' : ''}`} key={checkout.id}>
+              {book?.cover_url ? <img src={book.cover_url} alt="" /> : <span><BookCopy size={22} /></span>}
+              <div><strong>{book?.title ?? 'Book record unavailable'}</strong><small>Checked out {formatDate(checkout.checked_out_at)} · {checkout.renewal_count} renewals</small></div>
+              <div className="student-loan-due"><CalendarDays size={15} /><span><small>{overdue ? 'Overdue' : 'Due'}</small><strong>{formatDate(checkout.due_at)}</strong></span></div>
             </article>;
           })}
       </section>
 
-      <section className="content-card">
-        <div className="section-heading">
+      <section className="student-library-panel">
+        <div className="student-library-panel-heading">
           <div><span className="eyebrow">Your activity</span><h2>Book requests</h2></div>
-          <span className="table-count">{requests.length} total</span>
+          <span>{requests.length} total</span>
         </div>
         {requests.length === 0
-          ? <p>You have not requested a book yet. Browse the catalogue below to get started.</p>
-          : requests.map((request) => <article className="library-request-row" key={request.id}>
+          ? <EmptyState title="No requests yet" detail="Your requests and preorders will appear here." />
+          : requests.map((request) => <article className="student-request-row" key={request.id}>
             <div>
               <strong>{first(request.book)?.title ?? 'Book record unavailable'}</strong>
               <small>{request.request_type === 'preorder' ? 'Preorder' : 'Request'} · {formatDate(request.created_at)}</small>
               {request.decision_note && <p>{request.decision_note}</p>}
             </div>
-            <span className={`library-request-status ${request.status}`}>{request.status}</span>
+            <span className={`student-request-status ${request.status}`}>{request.status}</span>
           </article>)}
       </section>
 
-      <section className="library-catalogue">
-        <div className="section-heading">
+      <section className="student-library-panel student-library-catalogue">
+        <div className="student-library-panel-heading">
           <div><span className="eyebrow">School catalogue</span><h2>Find your next book</h2></div>
-          <span className="table-count">{filteredBooks.length} books</span>
+          <span>{filteredBooks.length} books</span>
         </div>
-        <label className="library-search">
+        <label className="student-library-search">
           <Search size={16} />
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search titles, authors, or publishers" aria-label="Search books" />
         </label>
         {filteredBooks.length === 0
           ? <EmptyState title={books.length ? 'No matching books' : 'No books listed yet'} detail={books.length ? 'Try another title or author.' : 'The school library catalogue is empty right now.'} />
-          : <div className="library-book-grid">{filteredBooks.map((book) => <article className="library-book-card" key={book.id}>
+          : <div className="student-library-grid">{filteredBooks.map((book) => <article className="student-library-card" key={book.id}>
             {book.cover_url
-              ? <img className="library-book-cover" src={book.cover_url} alt={`Cover of ${book.title}`} loading="lazy" />
-              : <div className="library-book-cover library-cover-placeholder"><BookCopy size={28} /></div>}
-            <div className="library-book-main">
+              ? <img src={book.cover_url} alt={`Cover of ${book.title}`} loading="lazy" />
+              : <div><BookCopy size={28} /></div>}
+            <div>
               <h3>{book.title}</h3>
-              <p className="library-book-authors">{book.authors.join(', ') || 'Author not listed'}</p>
+              <p>{book.authors.join(', ') || 'Author not listed'}</p>
               {book.publisher && <p>{book.publisher}{book.publication_year ? ` · ${book.publication_year}` : ''}</p>}
-              {book.description && <p className="library-book-description">{book.description}</p>}
-              <p>{book.available_copies > 0 ? `${book.available_copies} available` : 'No copies available right now'}</p>
-              <div className="library-book-actions">
+              {book.description && <p className="student-library-description">{book.description}</p>}
+              <span className={book.available_copies > 0 ? 'available' : 'unavailable'}><Clock3 size={13} />{book.available_copies > 0 ? `${book.available_copies} available` : 'Preorder available'}</span>
+              <div>
                 <button
                   className="button button-primary"
                   disabled={savingBookId === book.id || pendingBookIds.has(book.id)}

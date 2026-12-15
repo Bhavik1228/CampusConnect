@@ -59,7 +59,7 @@ const navigation: NavigationGroup[] = [
     { to: '/curriculum-intelligence', label: 'Curriculum intelligence', icon: BookOpenCheck, roles: ['school_admin', 'academic_coordinator', 'teacher'], module: 'module_learning' },
     { to: '/assignments', label: 'Assignments & homework', icon: ClipboardList, roles: ['school_admin', 'academic_coordinator', 'teacher', 'student', 'parent'], module: 'module_assignments' },
     { to: '/grades-results', label: 'Grades & results', icon: Award, roles: ['school_admin', 'academic_coordinator', 'teacher', 'student', 'parent'], module: 'module_assessment_results' },
-    { to: '/library', label: 'Library', icon: BookCopy, roles: ['librarian'], module: 'module_library' },
+    { to: '/library', label: 'Library', icon: BookCopy, roles: ['school_admin', 'academic_coordinator', 'librarian', 'teacher'], module: 'module_library' },
   ] },
   { id: 'student-life', title: 'Student Life', icon: HeartPulse, items: [
     { to: '/behaviour', label: 'Behaviour management', icon: ShieldCheck, roles: ['school_admin', 'academic_coordinator', 'teacher', 'librarian', 'secretary', 'hr_staff_administrator', 'safeguarding_officer'] },
@@ -91,7 +91,7 @@ const navigation: NavigationGroup[] = [
 ];
 
 const teacherNavigationPaths = new Set([
-  '/timetable', '/classes', '/subjects', '/attendance', '/grades-results', '/calendar',
+  '/timetable', '/classes', '/subjects', '/attendance', '/grades-results', '/calendar', '/library',
   '/learning', '/assignments', '/courses-lessons', '/learning-materials', '/curriculum-intelligence', '/messaging', '/behaviour',
 ]);
 const teacherNavigationLabels: Record<string, string> = {
