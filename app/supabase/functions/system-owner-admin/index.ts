@@ -91,7 +91,7 @@ function isIsoDate(value: unknown): value is string {
 
 const edgeFunctionNames = [
   'system-owner-admin', 'learning-material-storage', 'support-bot', 'curriculum-ai',
-  'past-paper-pipeline', 'student-behaviour-email', 'login-alert', 'parent-invite', 'staff-invite',
+  'past-paper-pipeline', 'login-alert', 'parent-invite', 'staff-invite',
 ];
 
 async function checkConnections(supabaseUrl: string, serviceRoleKey: string): Promise<ConnectionCheck[]> {
