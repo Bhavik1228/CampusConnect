@@ -34,7 +34,6 @@ const navigation: NavigationGroup[] = [
   { id: 'academics', title: 'Academics', icon: CalendarDays, items: [
     { to: '/academic-planning', label: 'Academic planning', icon: CalendarDays, roles: ['school_admin', 'academic_coordinator'] },
     { to: '/timetable', label: 'Timetable', icon: CalendarClock, module: 'module_timetable' },
-    { to: '/academic-calendar', label: 'Academic calendar', icon: CalendarDays },
     { to: '/announcements', label: 'Announcements', icon: BellRing, module: 'module_announcements' },
     { to: '/attendance', label: 'Attendance', icon: ClipboardCheck, module: 'module_attendance' },
     { to: '/classes', label: 'Classes & groups', icon: UsersRound },
@@ -134,7 +133,7 @@ const pageNames: Record<string, string> = {
   '/guardian-contact-verification': 'Guardian contact verification',
   '/parent-access': 'Parent access',
   '/classes': 'Classes', '/subjects': 'Subjects', '/timetable': 'Timetable', '/attendance': 'Attendance',
-  '/learning': 'Learning', '/courses-lessons': 'Courses & lessons', '/learning-materials': 'Learning materials', '/curriculum-intelligence': 'Curriculum intelligence', '/assignments': 'Assignments & homework', '/grades-results': 'Grades & results', '/calendar': 'Calendar', '/academic-calendar': 'Academic calendar', '/settings': 'Settings',
+  '/learning': 'Learning', '/courses-lessons': 'Courses & lessons', '/learning-materials': 'Learning materials', '/curriculum-intelligence': 'Curriculum intelligence', '/assignments': 'Assignments & homework', '/grades-results': 'Grades & results', '/calendar': 'Calendar', '/settings': 'Settings',
   '/past-paper-pipeline': 'Past-paper pipeline',
   '/finance': 'Student fees', '/accounting-staff': 'Accounting & specialist staff',
   '/website-management': 'Website content', '/admin-workflows': 'Administrative workflows',
@@ -254,7 +253,6 @@ export function AppShell() {
     '/admin-workflows': 'administrative_workflows',
     '/classes': 'academics',
     '/subjects': 'academics',
-    '/academic-calendar': 'academics',
     '/timetable': 'timetable',
     '/attendance': 'attendance',
     '/learning': 'learning',
@@ -300,7 +298,6 @@ export function AppShell() {
     '/classes': 'academics',
     '/subjects': 'academics',
     '/calendar': 'calendar',
-    '/academic-calendar': 'calendar',
   };
   const disabledModule = moduleForPath[modulePath] && modules?.[moduleForPath[modulePath]] === false;
   const isAccountingRole = ['finance_manager', 'accountant', 'bursar', 'cashier'].includes(activeMembership?.role ?? '');

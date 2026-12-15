@@ -7,7 +7,6 @@ export type DiagnosticFeature = {
 
 const features: DiagnosticFeature[] = [
   { key: 'academic-planning', code: 'APL', name: 'Academic planning', path: '/academic-planning' },
-  { key: 'academic-calendar', code: 'ACL', name: 'Academic calendar', path: '/academic-calendar' },
   { key: 'calendar', code: 'CAL', name: 'Calendar', path: '/calendar' },
   { key: 'timetable', code: 'TMT', name: 'Timetable', path: '/timetable' },
   { key: 'attendance', code: 'ATT', name: 'Attendance', path: '/attendance' },

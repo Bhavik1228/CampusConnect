@@ -11,12 +11,11 @@ import { SchoolSetup } from './SchoolSetup';
 import { DashboardPage } from '../pages/DashboardPage';
 import { SubjectsPage } from '../pages/SubjectsPage';
 import { ClassStructurePage } from '../pages/ClassStructurePage';
-import { AcademicPages } from '../pages/AcademicPages';
 import { AttendancePage } from '../pages/AttendancePage';
 import { SchoolSettingsPage } from '../pages/SchoolSettingsPage';
 import { LandingPage } from '../pages/LandingPage';
 import { TimetableDashboardPage } from '../pages/TimetableDashboardPage';
-import { AcademicCalendarPage } from '../pages/AcademicCalendarPage';
+import { CalendarPage } from '../pages/CalendarPage';
 import { TestMakerPage } from '../pages/TestMakerPage';
 import { FinancePage } from '../pages/FinancePage';
 import { GradesResultsPage } from '../pages/GradesResultsPage';
@@ -254,7 +253,7 @@ export function ProtectedApp() {
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/assignments" element={<AssignmentsPage />} />
           <Route path="/grades-results" element={<GradesResultsPage />} />
-          <Route path="/calendar" element={<AcademicPages kind="calendar" />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/messaging" element={<MessagingPage />} />
           <Route element={<StudentManagementGate />}>
           <Route path="/permissions" element={<PermissionsManagementPage />} />
@@ -280,7 +279,7 @@ export function ProtectedApp() {
           <Route path="/compliance" element={<CompliancePage />} />
           <Route path="/classes" element={<ClassStructurePage />} />
           <Route path="/subjects" element={<SubjectsPage />} />
-          <Route path="/academic-calendar" element={<AcademicCalendarPage />} />
+          <Route path="/academic-calendar" element={<Navigate to="/calendar" replace />} />
           <Route path="/learning" element={<TestMakerPage />} />
           <Route path="/curriculum-intelligence" element={<CurriculumIntelligencePage />} />
           <Route element={<AcademicLeadGate />}>

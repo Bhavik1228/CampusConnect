@@ -51,7 +51,7 @@ const synonymMap: Record<string, string[]> = {
   '/admissions': ['admission', 'enrolment', 'enrollment', 'applications'],
   '/subjects': ['courses', 'curriculum'],
   '/curriculum-intelligence': ['syllabus', 'curriculum', 'objectives', 'topics', 'teaching plan'],
-  '/academic-calendar': ['calendar', 'term dates'],
+  '/calendar': ['calendar', 'term dates', 'school events', 'holidays'],
 };
 
 const settingsItems: Array<{ key: string; title: string; detail: string; tab: string; terms: string[] }> = [

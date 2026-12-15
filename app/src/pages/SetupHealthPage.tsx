@@ -84,7 +84,7 @@ const routeRoles: Record<string, AppRole[]> = {
   '/settings?tab=modules': ['school_admin'],
   '/settings?tab=attendance': ['school_admin'],
   '/settings?tab=academics': ['school_admin'],
-  '/academic-calendar': ['school_admin', 'academic_coordinator'],
+  '/calendar': ['school_admin', 'academic_coordinator'],
   '/classes': ['school_admin', 'academic_coordinator'],
   '/subjects': ['school_admin', 'academic_coordinator'],
   '/staff': ['school_admin', 'academic_coordinator', 'hr_staff_administrator'],
