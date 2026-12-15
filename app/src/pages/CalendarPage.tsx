@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Clock3,
+  ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Clock3, Download,
   Plus, RefreshCw, Search, Settings2, Trash2, Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
+import {
+  downloadCalendarPdf,
+  type CalendarPdfDate,
+  type CalendarPdfEvent,
+  type CalendarPdfPeriod,
+} from '../lib/calendar-pdf';
 
 type CalendarTab = 'overview' | 'month' | 'structure' | 'dates';
 type DateType = 'public_holiday' | 'closure' | 'examination' | 'activity' | 'special';
@@ -88,6 +94,10 @@ export function CalendarPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [query, setQuery] = useState('');
   const [dateFilter, setDateFilter] = useState<'all' | DateType>('all');
+  const [exportPeriod, setExportPeriod] = useState<CalendarPdfPeriod>('monthly');
+  const [exportTermId, setExportTermId] = useState('');
+  const [exportYearId, setExportYearId] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const [calendarName, setCalendarName] = useState('');
   const [divisionName, setDivisionName] = useState('');
@@ -159,12 +169,21 @@ export function CalendarPage() {
       const loadedPatterns = (patternResult.data ?? []) as Pattern[];
       setYears(loadedYears);
       setTerms((termResult.data ?? []) as Term[]);
+      const loadedTerms = (termResult.data ?? []) as Term[];
+      setExportTermId((current) => loadedTerms.some((item) => item.id === current)
+        ? current
+        : loadedTerms.find((item) => item.start_date <= today && item.end_date >= today)?.id
+          ?? loadedTerms[0]?.id
+          ?? '');
       setPatterns(loadedPatterns);
       setWeeks((weekResult.data ?? []) as TeachingWeek[]);
       setCalendarDates((dateResult.data ?? []) as CalendarDate[]);
       setEvents((eventResult.data ?? []) as SchoolEvent[]);
       setBellSchedules((bellResult.data ?? []) as BellSchedule[]);
       setSummary(summaryResult.data as Summary);
+      setExportYearId((current) => loadedYears.some((item) => item.id === current)
+        ? current
+        : loadedYears.find((item) => item.is_current)?.id ?? loadedYears[0]?.id ?? '');
       setTermYearId((current) => loadedYears.some((item) => item.id === current) ? current : loadedYears.find((item) => item.is_current)?.id ?? loadedYears[0]?.id ?? '');
       setDateYearId((current) => loadedYears.some((item) => item.id === current) ? current : loadedYears.find((item) => item.is_current)?.id ?? loadedYears[0]?.id ?? '');
       setWeekPatternId((current) => loadedPatterns.some((item) => item.id === current) ? current : loadedPatterns[0]?.id ?? '');
@@ -342,6 +361,74 @@ export function CalendarPage() {
     });
   }
 
+  async function exportCalendar() {
+    if (!activeCalendar) return;
+    const selectedTerm = terms.find((item) => item.id === exportTermId);
+    const selectedAcademicYear = years.find((item) => item.id === exportYearId);
+    if (exportPeriod === 'termly' && !selectedTerm) {
+      setError('Choose a term before downloading a termly calendar.');
+      return;
+    }
+    if (exportPeriod === 'yearly' && !selectedAcademicYear) {
+      setError('Choose an academic year before downloading a yearly calendar.');
+      return;
+    }
+    setExporting(true);
+    setError('');
+    setSuccess('');
+    try {
+      const rangeStart = exportPeriod === 'monthly'
+        ? `${year}-${String(month + 1).padStart(2, '0')}-01`
+        : exportPeriod === 'termly'
+          ? selectedTerm?.start_date ?? ''
+          : selectedAcademicYear?.start_date ?? '';
+      const rangeEnd = exportPeriod === 'monthly'
+        ? new Date(year, month + 1, 0).toISOString().slice(0, 10)
+        : exportPeriod === 'termly'
+          ? selectedTerm?.end_date ?? ''
+          : selectedAcademicYear?.end_date ?? '';
+      const client = requireSupabase();
+      const [dateResult, eventResult] = await Promise.all([
+        client.from('academic_calendar_dates')
+          .select('event_date,title,date_type,lessons_allowed')
+          .eq('school_id', schoolId)
+          .eq('calendar_id', activeCalendar.id)
+          .gte('event_date', rangeStart)
+          .lte('event_date', rangeEnd)
+          .order('event_date'),
+        client.from('events')
+          .select('title,starts_at,location')
+          .eq('school_id', schoolId)
+          .gte('ends_at', `${rangeStart}T00:00:00Z`)
+          .lte('starts_at', `${rangeEnd}T23:59:59Z`)
+          .order('starts_at'),
+      ]);
+      if (dateResult.error) throw dateResult.error;
+      if (eventResult.error) throw eventResult.error;
+      downloadCalendarPdf({
+        schoolName: activeMembership?.school.name ?? 'School',
+        calendarName: activeCalendar.name,
+        period: exportPeriod,
+        month,
+        year,
+        term: selectedTerm,
+        academicYear: selectedAcademicYear,
+        dates: (dateResult.data ?? []) as CalendarPdfDate[],
+        events: (eventResult.data ?? []) as CalendarPdfEvent[],
+        filename: `${activeCalendar.name}-${exportPeriod}-${exportPeriod === 'monthly'
+          ? `${year}-${String(month + 1).padStart(2, '0')}`
+          : exportPeriod === 'termly'
+            ? selectedTerm?.name ?? 'term'
+            : selectedAcademicYear?.name ?? 'year'}`,
+      });
+      setSuccess(`${exportPeriod[0].toUpperCase()}${exportPeriod.slice(1)} calendar PDF downloaded.`);
+    } catch (exportError) {
+      setError(exportError instanceof Error ? exportError.message : 'Could not create the calendar PDF.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   if (!schoolId) return <ErrorState message="Select a school before opening the calendar." />;
 
   return (
@@ -353,6 +440,14 @@ export function CalendarPage() {
           <button className="button button-quiet" type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}><RefreshCw size={15} />Refresh</button>
         </div>
       </header>
+
+      <section className="calendar-export-bar" aria-label="Download calendar">
+        <div><Download size={17} /><span><strong>Download calendar</strong><small>PDF · school dates and events included</small></span></div>
+        <label><span>Period</span><select value={exportPeriod} onChange={(event) => setExportPeriod(event.target.value as CalendarPdfPeriod)}><option value="monthly">Monthly</option><option value="termly">Termly</option><option value="yearly">Yearly</option></select></label>
+        {exportPeriod === 'termly' && <label><span>Term</span><select value={exportTermId} onChange={(event) => setExportTermId(event.target.value)}><option value="">Choose a term</option>{terms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        {exportPeriod === 'yearly' && <label><span>Academic year</span><select value={exportYearId} onChange={(event) => setExportYearId(event.target.value)}><option value="">Choose a year</option>{years.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        <button className="button button-primary" type="button" onClick={() => void exportCalendar()} disabled={loading || exporting || !activeCalendar}><Download size={15} />{exporting ? 'Creating PDF…' : 'Download PDF'}</button>
+      </section>
 
       {error && <ErrorState message={error} />}
       {success && <SuccessMessage message={success} />}
