@@ -159,7 +159,8 @@ begin
   from vault.decrypted_secrets
   where name = 'behaviour_email_cron_secret';
   if secret_id is not null then
-    perform vault.delete_secret(secret_id);
+    delete from vault.secrets
+    where id = secret_id;
   end if;
 end;
 $$;
