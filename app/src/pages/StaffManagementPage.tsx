@@ -44,6 +44,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import type { AppRole } from '../types/database';
+import { createPrerequisiteRecord } from '../lib/prerequisite-records';
 import { StaffOperationsPanel } from './StaffOperationsPanel';
 import { StaffDutyRosterPanel } from './StaffDutyRosterPanel';
 
@@ -214,7 +215,7 @@ const [membersLoading, setMembersLoading] = useState(false);
         client.from('teacher_profiles').select('id,profile_id,staff_profile_id,qualifications,employment_status').eq('school_id', schoolId),
         client.from('school_departments').select('id,name').eq('school_id', schoolId).order('name'),
         client.from('school_classes').select('id,name').eq('school_id', schoolId).order('name'),
-        client.from('subjects').select('id,name,department_id').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name,department_id').eq('school_id', schoolId).eq('status', 'active').order('name'),
         client.from('teacher_class_assignments').select('teacher_id,class_id').eq('school_id', schoolId),
         client.from('teacher_subjects').select('teacher_id,subject_id').eq('school_id', schoolId),
         isHrStaffAdmin
@@ -450,30 +451,66 @@ const [membersLoading, setMembersLoading] = useState(false);
         hire_date: form.hire_date || null,
         updated_at: new Date().toISOString(),
       };
-      const staffResponse = editingId
-        ? await client.from('staff_profiles').update(staffPayload).eq('id', editingId).eq('school_id', schoolId).select().single()
-        : await client.from('staff_profiles').insert(staffPayload).select().single();
-      if (staffResponse.error) throw staffResponse.error;
-      const savedStaff = staffResponse.data as StaffProfile;
+      const creatingTeacher = !editingId && form.is_teacher;
+      const createdTeacher = creatingTeacher
+        ? await createPrerequisiteRecord({
+          entity: 'teacher',
+          schoolId,
+          firstName: form.first_name,
+          lastName: form.last_name,
+          employeeNumber: form.employee_number,
+          email: form.email ?? undefined,
+          departmentId: form.department_id ?? undefined,
+          phone: form.phone ?? undefined,
+          jobTitle: form.job_title,
+          employmentStatus: form.employment_status,
+          hireDate: form.hire_date ?? undefined,
+          qualifications: form.qualifications,
+        })
+        : null;
+      const staffResponse = creatingTeacher
+        ? null
+        : editingId
+          ? await client.from('staff_profiles').update(staffPayload).eq('id', editingId).eq('school_id', schoolId).select().single()
+          : await client.from('staff_profiles').insert(staffPayload).select().single();
+      if (staffResponse?.error) throw staffResponse.error;
+      const savedStaff = createdTeacher
+        ? {
+          id: createdTeacher.staff_profile_id ?? '',
+          profile_id: null,
+          department_id: createdTeacher.department_id ?? null,
+          employee_number: createdTeacher.employee_number ?? form.employee_number,
+          first_name: createdTeacher.first_name ?? form.first_name,
+          last_name: createdTeacher.last_name ?? form.last_name,
+          email: createdTeacher.email ?? form.email,
+          phone: createdTeacher.phone ?? form.phone,
+          job_title: createdTeacher.job_title ?? form.job_title,
+          employment_status: (createdTeacher.employment_status ?? form.employment_status) as EmploymentStatus,
+          hire_date: createdTeacher.hire_date ?? form.hire_date,
+        } satisfies StaffProfile
+        : staffResponse?.data as StaffProfile;
+      if (!savedStaff.id) throw new Error('The staff profile could not be linked to the teacher record.');
       const existingTeacher = teacherByStaffId.get(savedStaff.id);
-      let teacherId = isAdmin ? existingTeacher?.id ?? '' : '';
+      let teacherId = isAdmin ? createdTeacher?.id ?? existingTeacher?.id ?? '' : '';
       if (form.is_teacher) {
-        const teacherPayload = {
-          school_id: schoolId,
-          staff_profile_id: savedStaff.id,
-          first_name: savedStaff.first_name,
-          last_name: savedStaff.last_name,
-          email: savedStaff.email,
-          employee_number: savedStaff.employee_number,
-          status: savedStaff.employment_status === 'active' ? 'active' : 'inactive',
-          employment_status: savedStaff.employment_status,
-          qualifications: form.qualifications.trim(),
-        };
-        const teacherResponse = existingTeacher
-          ? await client.from('teacher_profiles').update(teacherPayload).eq('id', existingTeacher.id).eq('school_id', schoolId).select('id').single()
-          : await client.from('teacher_profiles').insert(teacherPayload).select('id').single();
-        if (teacherResponse.error) throw teacherResponse.error;
-        teacherId = teacherResponse.data.id;
+        if (!createdTeacher) {
+          const teacherPayload = {
+            school_id: schoolId,
+            staff_profile_id: savedStaff.id,
+            first_name: savedStaff.first_name,
+            last_name: savedStaff.last_name,
+            email: savedStaff.email,
+            employee_number: savedStaff.employee_number,
+            status: savedStaff.employment_status === 'active' ? 'active' : 'inactive',
+            employment_status: savedStaff.employment_status,
+            qualifications: form.qualifications.trim(),
+          };
+          const teacherResponse = existingTeacher
+            ? await client.from('teacher_profiles').update(teacherPayload).eq('id', existingTeacher.id).eq('school_id', schoolId).select('id').single()
+            : await client.from('teacher_profiles').insert(teacherPayload).select('id').single();
+          if (teacherResponse.error) throw teacherResponse.error;
+          teacherId = teacherResponse.data.id;
+        }
       } else if (existingTeacher && isAdmin) {
         const { error: teacherDeleteError } = await client.from('teacher_profiles').delete()
           .eq('id', existingTeacher.id).eq('school_id', schoolId);

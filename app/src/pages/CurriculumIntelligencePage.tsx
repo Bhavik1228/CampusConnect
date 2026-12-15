@@ -239,7 +239,7 @@ export function CurriculumIntelligencePage() {
       const client = requireSupabase();
       const [yearResult, subjectResult, classResult, documentResult] = await Promise.all([
         client.from('academic_years').select('id,name,is_current').eq('school_id', schoolId).order('start_date', { ascending: false }),
-        client.from('subjects').select('id,name,code,department_id').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name,code,department_id').eq('school_id', schoolId).eq('status', 'active').order('name'),
         client.from('school_classes').select('id,name,grade_level,academic_year_id').eq('school_id', schoolId).order('name'),
         client.from('curriculum_documents')
           .select('id,academic_year_id,subject_id,title,curriculum_type,syllabus_code,category,teaching_language,notes,original_file_name,original_size_bytes,status,source_deleted_at,created_at')

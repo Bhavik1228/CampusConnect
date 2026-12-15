@@ -144,7 +144,7 @@ export function AssignmentsPage() {
           .select('id,school_id,assignment_id,student_id,submitted_at,storage_path,text_response,status,marks,feedback')
           .eq('school_id', schoolId).order('submitted_at', { ascending: false }),
         client.from('school_classes').select('id,name').eq('school_id', schoolId).order('name'),
-        client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').order('name'),
         isStudent
           ? client.from('students').select('id,first_name,last_name,student_number,class_id').eq('school_id', schoolId).eq('profile_id', user.id)
           : client.from('students').select('id,first_name,last_name,student_number,class_id').eq('school_id', schoolId),
@@ -245,7 +245,7 @@ export function AssignmentsPage() {
     filteredRecords: activeTeachers.length > 0 && teachersForFormClass.length === 0 ? activeTeachers.length : 0,
   });
 
-  function handlePrerequisiteCreated(entity: PrerequisiteEntity, record: PrerequisiteRecord, selectedExisting: boolean) {
+  function handlePrerequisiteCreated(entity: PrerequisiteEntity, record: PrerequisiteRecord, selectedExisting: boolean, telemetryWarning?: string) {
     if (entity === 'class') {
       setClasses((current) => current.some((item) => item.id === record.id)
         ? current : [...current, { id: record.id, name: record.name }]);
@@ -272,7 +272,8 @@ export function AssignmentsPage() {
       }
       setForm((current) => ({ ...current, teacher_id: teacher.id }));
     }
-    setNotice(selectedExisting ? `Existing ${entity} selected.` : `${entity[0].toUpperCase()}${entity.slice(1)} created and selected.`);
+    const outcome = selectedExisting ? `Existing ${entity} selected.` : `${entity[0].toUpperCase()}${entity.slice(1)} created and selected.`;
+    setNotice(telemetryWarning ? `${outcome} ${telemetryWarning}` : outcome);
   }
 
   async function createAssignment(event: FormEvent<HTMLFormElement>) {
@@ -544,13 +545,14 @@ export function AssignmentsPage() {
       </div>}
       {quickCreateEntity && schoolId && role && <PrerequisiteQuickCreate
         entity={quickCreateEntity}
+        module="assignments"
         open
         schoolId={schoolId}
         role={role}
         contextClassId={form.class_id}
         contextSubjectId={form.subject_id}
         onClose={() => setQuickCreateEntity(null)}
-        onCreated={(record, selectedExisting) => handlePrerequisiteCreated(quickCreateEntity, record, selectedExisting)}
+        onCreated={(record, selectedExisting, telemetryWarning) => handlePrerequisiteCreated(quickCreateEntity, record, selectedExisting, telemetryWarning)}
       />}
     </div>
   );

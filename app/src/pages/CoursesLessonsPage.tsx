@@ -106,7 +106,7 @@ export function CoursesLessonsPage() {
       const client = requireSupabase();
       const [courseResult, subjectResult, classResult, teacherResult, staffResult] = await Promise.all([
         client.from('lesson_courses').select('id,subject_id,class_id,teacher_id,title,description,objectives,status,subject:subjects(name),school_class:school_classes(name),teacher:teacher_profiles(first_name,last_name,profile_id)').eq('school_id', schoolId).order('title'),
-        client.from('subjects').select('id,name,department_id').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name,department_id').eq('school_id', schoolId).eq('status', 'active').order('name'),
         client.from('school_classes').select('id,name').eq('school_id', schoolId).order('name'),
         client.from('teacher_profiles').select('id,first_name,last_name,profile_id,staff_profile_id').eq('school_id', schoolId).order('last_name'),
         client.from('staff_profiles').select('id,department_id').eq('school_id', schoolId),

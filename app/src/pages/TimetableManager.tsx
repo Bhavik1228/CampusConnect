@@ -411,7 +411,7 @@ export function TimetableManager({
         const client = requireSupabase();
         const [classResult, subjectResult, teacherResult, subjectTeacherResult, classTeacherResult, classSubjectResult, patternDayResult] = await Promise.all([
           client.from('school_classes').select('id,name,room,academic_year_id').eq('school_id', schoolId).eq('calendar_id', calendarId).order('name'),
-          client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
+          client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').order('name'),
           client.from('teacher_profiles').select('id,first_name,last_name,status').eq('school_id', schoolId).order('last_name'),
           client.from('teacher_subjects').select('subject_id,teacher_id').eq('school_id', schoolId),
           client.from('teacher_class_assignments').select('class_id,teacher_id').eq('school_id', schoolId),
@@ -554,7 +554,7 @@ export function TimetableManager({
     filteredRecords: activeTeacherCount > 0 && draftEligibleTeachers.length === 0 ? activeTeacherCount : 0,
   });
 
-  function handlePrerequisiteCreated(entity: PrerequisiteEntity, record: PrerequisiteRecord, selectedExisting: boolean) {
+  function handlePrerequisiteCreated(entity: PrerequisiteEntity, record: PrerequisiteRecord, selectedExisting: boolean, telemetryWarning?: string) {
     if (entity === 'class') {
       setClasses((current) => current.some((item) => item.id === record.id) ? current : [...current, {
         id: record.id,
@@ -584,7 +584,8 @@ export function TimetableManager({
       }
       setDraft((current) => ({ ...current, teacher_id: teacher.id }));
     }
-    setError(selectedExisting ? `Existing ${entity} selected.` : `${entity[0].toUpperCase()}${entity.slice(1)} created and selected.`);
+    const outcome = selectedExisting ? `Existing ${entity} selected.` : `${entity[0].toUpperCase()}${entity.slice(1)} created and selected.`;
+    setError(telemetryWarning ? `${outcome} ${telemetryWarning}` : outcome);
   }
 
   async function saveEntry(event: FormEvent<HTMLFormElement>) {
@@ -925,6 +926,7 @@ export function TimetableManager({
     </div>}
     {quickCreateEntity && <PrerequisiteQuickCreate
       entity={quickCreateEntity}
+      module="timetable"
       open
       schoolId={schoolId}
       role={userRole}
@@ -933,7 +935,7 @@ export function TimetableManager({
       calendarId={calendarId}
       academicYearId={academicYearId}
       onClose={() => setQuickCreateEntity(null)}
-      onCreated={(record, selectedExisting) => handlePrerequisiteCreated(quickCreateEntity, record, selectedExisting)}
+      onCreated={(record, selectedExisting, telemetryWarning) => handlePrerequisiteCreated(quickCreateEntity, record, selectedExisting, telemetryWarning)}
     />}
   </>;
 }

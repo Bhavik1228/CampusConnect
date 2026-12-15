@@ -220,7 +220,7 @@ export function AcademicCalendarPage() {
         client.from('academic_calendar_weeks').select('id,week_number,starts_on,ends_on,pattern_id,cycle_week').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('week_number'),
         client.from('academic_bell_schedules').select('id,name,week_pattern_id,cycle_weeks').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).order('name'),
         client.from('academic_calendar_dates').select('id,event_date,title,description,date_type,lessons_allowed,academic_year_id').eq('school_id', schoolId).eq('calendar_id', targetCalendarId).gte('event_date', firstDay).lte('event_date', lastDay).order('event_date'),
-        client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').order('name'),
       ]);
       const failed = [yearResult.error, termResult.error, patternResult.error, weekResult.error, bellScheduleResult.error, dateResult.error, subjectResult.error].find(Boolean);
       if (failed) throw failed;

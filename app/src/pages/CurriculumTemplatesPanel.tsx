@@ -74,7 +74,7 @@ export function CurriculumTemplatesPanel({ schoolId, canApprove }: { schoolId: s
       const client = requireSupabase();
       const [templateResult, subjectResult] = await Promise.all([
         client.from('curriculum_templates').select('*').eq('school_id', schoolId).order('name').order('version', { ascending: false }),
-        client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').order('name'),
       ]);
       if (templateResult.error) throw templateResult.error;
       if (subjectResult.error) throw subjectResult.error;

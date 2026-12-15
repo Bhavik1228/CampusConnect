@@ -163,7 +163,7 @@ async function loadTeacherDashboard(schoolId: string, profileId: string): Promis
       .eq('school_id', schoolId)
       .in('teacher_id', teacherIds),
     hodDepartmentIds.length
-      ? client.from('subjects').select('id,name').eq('school_id', schoolId).in('department_id', hodDepartmentIds)
+      ? client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').in('department_id', hodDepartmentIds)
       : Promise.resolve({ data: [], error: null }),
     client.from('timetable')
       .select('id,schedule_id,class_id,subject_id,day_of_week,starts_at,ends_at,room,cycle_week,class:school_classes!inner(name),subject:subjects!inner(name),schedule:timetable_schedules(calendar_id,academic_year_id,cycle_weeks)')

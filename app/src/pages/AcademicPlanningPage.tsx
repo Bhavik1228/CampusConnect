@@ -79,7 +79,7 @@ export function AcademicPlanningPage() {
           .order('start_date', { ascending: false }),
         client.from('school_classes')
           .select('id,name,grade_level,grade_level_id,capacity,academic_year_id').eq('school_id', schoolId).order('name'),
-        client.from('subjects').select('id,name,code').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name,code').eq('school_id', schoolId).eq('status', 'active').order('name'),
         client.from('academic_subject_combinations')
           .select('id,name,grade_level,academic_year_id,selection_rule,minimum_selections,maximum_selections')
           .eq('school_id', schoolId).order('name'),

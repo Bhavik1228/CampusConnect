@@ -78,7 +78,7 @@ export function CurriculumCoveragePanel({ schoolId }: { schoolId: string }) {
           .eq('school_id', schoolId).in('status', ['approved', 'source_deleted']).order('title'),
         client.from('curriculum_document_assignments').select('id,document_id,academic_year_id,year_group,class_id')
           .eq('school_id', schoolId),
-        client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').order('name'),
         client.from('school_classes').select('id,name').eq('school_id', schoolId).order('name'),
         client.from('academic_years').select('id,name').eq('school_id', schoolId).order('start_date', { ascending: false }),
         client.from('course_lessons').select('id,title,course_id').eq('school_id', schoolId).order('title'),

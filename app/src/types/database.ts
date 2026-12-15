@@ -53,7 +53,9 @@ export interface Subject {
   school_id: string;
   name: string;
   code: string | null;
+  description: string | null;
   department_id?: string | null;
+  status: 'active' | 'archived';
   created_at: string;
 }
 

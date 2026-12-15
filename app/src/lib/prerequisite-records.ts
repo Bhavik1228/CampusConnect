@@ -6,6 +6,13 @@ export type PrerequisiteRecord = {
   id: string;
   name: string;
   status?: string;
+  staff_profile_id?: string | null;
+  employee_number?: string;
+  department_id?: string | null;
+  phone?: string | null;
+  job_title?: string;
+  employment_status?: string;
+  hire_date?: string | null;
   first_name?: string;
   last_name?: string;
   email?: string | null;
@@ -18,9 +25,16 @@ export type CreatePrerequisiteInput =
     schoolId: string;
     firstName: string;
     lastName: string;
+    employeeNumber: string;
     email?: string;
     classId?: string;
     subjectId?: string;
+    departmentId?: string;
+    phone?: string;
+    jobTitle?: string;
+    employmentStatus?: 'active' | 'on_leave' | 'inactive' | 'terminated';
+    hireDate?: string;
+    qualifications?: string;
   }
   | {
     entity: 'class';
@@ -39,45 +53,53 @@ export type CreatePrerequisiteInput =
     classId?: string;
   };
 
+export async function recordPrerequisiteQuickCreateEvent(input: {
+  schoolId: string;
+  module: 'assignments' | 'timetable';
+  entity: PrerequisiteEntity;
+  eventType: 'started' | 'completed' | 'failed';
+  correlationId: string;
+  recordId?: string;
+  relatedRecordId?: string;
+  outcome?: 'created' | 'selected_existing';
+  errorCode?: string;
+}) {
+  const { error } = await requireSupabase().rpc('record_prerequisite_quick_create_event', {
+    target_school: input.schoolId,
+    target_module: input.module,
+    target_entity: input.entity,
+    target_event_type: input.eventType,
+    target_correlation_id: input.correlationId,
+    target_record_id: input.recordId ?? null,
+    target_related_record_id: input.relatedRecordId ?? null,
+    target_outcome: input.outcome ?? null,
+    target_error_code: input.errorCode ?? null,
+  });
+  if (error) throw error;
+}
+
 export async function createPrerequisiteRecord(input: CreatePrerequisiteInput): Promise<PrerequisiteRecord> {
   const client = requireSupabase();
 
   if (input.entity === 'teacher') {
-    const { data, error } = await client.from('teacher_profiles').insert({
-      school_id: input.schoolId,
-      first_name: input.firstName.trim(),
-      last_name: input.lastName.trim(),
-      email: input.email?.trim() || null,
-    }).select('id,profile_id,first_name,last_name,email,status').single();
+    const { data, error } = await client.rpc('create_prerequisite_teacher', {
+      target_school: input.schoolId,
+      target_first_name: input.firstName.trim(),
+      target_last_name: input.lastName.trim(),
+      target_email: input.email?.trim() || null,
+      target_employee_number: input.employeeNumber.trim(),
+      target_class: input.classId || null,
+      target_subject: input.subjectId || null,
+      target_department: input.departmentId || null,
+      target_phone: input.phone?.trim() || null,
+      target_job_title: input.jobTitle?.trim() || null,
+      target_employment_status: input.employmentStatus ?? 'active',
+      target_hire_date: input.hireDate || null,
+      target_qualifications: input.qualifications?.trim() || '',
+    }).single();
     if (error) throw error;
-
-    try {
-      if (input.classId) {
-        const { error: classAssignmentError } = await client.from('teacher_class_assignments').insert({
-          school_id: input.schoolId,
-          teacher_id: data.id,
-          class_id: input.classId,
-        });
-        if (classAssignmentError) throw classAssignmentError;
-      }
-      if (input.subjectId) {
-        const { error: subjectAssignmentError } = await client.from('teacher_subjects').insert({
-          school_id: input.schoolId,
-          teacher_id: data.id,
-          subject_id: input.subjectId,
-        });
-        if (subjectAssignmentError) throw subjectAssignmentError;
-      }
-    } catch (assignmentError) {
-      const { error: cleanupError } = await client.from('teacher_profiles')
-        .delete().eq('school_id', input.schoolId).eq('id', data.id);
-      if (cleanupError) {
-        throw new Error(`The teacher profile was created, but its class or subject assignment failed and cleanup could not be completed: ${cleanupError.message}`);
-      }
-      throw assignmentError;
-    }
-
-    return { ...data, name: `${data.first_name} ${data.last_name}` };
+    const teacher = data as Omit<PrerequisiteRecord, 'name'>;
+    return { ...teacher, name: `${teacher.first_name} ${teacher.last_name}` };
   }
 
   if (input.entity === 'class') {
@@ -123,8 +145,17 @@ export async function findPrerequisiteDuplicates(input: CreatePrerequisiteInput)
   const client = requireSupabase();
 
   if (input.entity === 'teacher') {
+    const { data: employeeMatches, error: employeeError } = await client.from('teacher_profiles')
+      .select('id,profile_id,staff_profile_id,first_name,last_name,email,status,employee_number')
+      .eq('school_id', input.schoolId)
+      .eq('employee_number', input.employeeNumber.trim())
+      .limit(5);
+    if (employeeError) throw employeeError;
+    if (employeeMatches?.length) {
+      return employeeMatches.map((teacher) => ({ ...teacher, name: `${teacher.first_name} ${teacher.last_name}` }));
+    }
     const { data, error } = await client.from('teacher_profiles')
-      .select('id,profile_id,first_name,last_name,email,status')
+      .select('id,profile_id,staff_profile_id,first_name,last_name,email,status')
       .eq('school_id', input.schoolId)
       .ilike('first_name', input.firstName.trim())
       .ilike('last_name', input.lastName.trim())

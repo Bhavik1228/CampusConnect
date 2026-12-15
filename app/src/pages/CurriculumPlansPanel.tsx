@@ -134,7 +134,7 @@ export function CurriculumPlansPanel({ schoolId }: { schoolId: string }) {
         client.from('curriculum_documents').select('id,title,subject_id,academic_year_id,status').eq('school_id', schoolId).in('status', ['approved', 'source_deleted']).order('title'),
         client.from('curriculum_document_assignments').select('id,document_id,academic_year_id,year_group,class_id').eq('school_id', schoolId),
         client.from('academic_years').select('id,name,start_date,end_date,calendar_id').eq('school_id', schoolId).order('start_date', { ascending: false }),
-        client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').order('name'),
         client.from('school_classes').select('id,name').eq('school_id', schoolId).order('name'),
         client.from('curriculum_templates').select('id,template_key,version,name,category,sections,settings').eq('school_id', schoolId).eq('is_approved', true).order('name').order('version', { ascending: false }),
         client.from('curriculum_teaching_plans').select('id,title,status,academic_year_id,assignment_id,capacity_report,created_at').eq('school_id', schoolId).order('updated_at', { ascending: false }),

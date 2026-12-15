@@ -120,7 +120,7 @@ export function LearningMaterialsPage() {
           .select('id,school_id,class_id,subject_id,uploaded_by,title,description,topic,storage_path,storage_provider,storage_connection_id,mime_type,file_size,file_name,visibility,is_uploaded,is_published,created_at,subject:subjects(name),school_class:school_classes(name)')
           .eq('school_id', schoolId).order('created_at', { ascending: false }),
         client.from('school_classes').select('id,name').eq('school_id', schoolId).order('name'),
-        client.from('subjects').select('id,name').eq('school_id', schoolId).order('name'),
+        client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active').order('name'),
         canUpload
           ? client.functions.invoke('learning-material-storage', { body: { action: 'list-connections', schoolId } })
           : Promise.resolve({ data: null, error: null }),

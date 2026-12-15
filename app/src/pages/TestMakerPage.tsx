@@ -325,7 +325,7 @@ export function TestMakerPage() {
           client.from('school_departments').select('id,name').eq('school_id', schoolId).order('name'),
           client.from('curriculum_documents').select('id,title,subject_id,syllabus_code').eq('school_id', schoolId).in('status', ['approved', 'source_deleted']),
           client.from('curriculum_objectives').select('id,document_id,section_number,original_text,corrected_text').eq('school_id', schoolId).eq('review_status', 'approved').order('sort_order'),
-          client.from('subjects').select('id,name').eq('school_id', schoolId),
+          client.from('subjects').select('id,name').eq('school_id', schoolId).eq('status', 'active'),
         ]);
         if (assessmentResult.error) throw assessmentResult.error;
         if (questionResult.error) throw questionResult.error;

@@ -6,6 +6,7 @@ import {
   createPrerequisiteRecord,
   ensurePrerequisiteEligibility,
   findPrerequisiteDuplicates,
+  recordPrerequisiteQuickCreateEvent,
   type CreatePrerequisiteInput,
   type PrerequisiteEntity,
   type PrerequisiteRecord,
@@ -18,6 +19,7 @@ type DepartmentChoice = { id: string; name: string };
 
 type Props = {
   entity: PrerequisiteEntity;
+  module: 'assignments' | 'timetable';
   open: boolean;
   schoolId: string;
   role: string;
@@ -26,7 +28,7 @@ type Props = {
   calendarId?: string;
   academicYearId?: string | null;
   onClose: () => void;
-  onCreated: (record: PrerequisiteRecord, selectedExisting: boolean) => void;
+  onCreated: (record: PrerequisiteRecord, selectedExisting: boolean, telemetryWarning?: string) => void;
 };
 
 function canCreate(entity: PrerequisiteEntity, role: string) {
@@ -36,6 +38,7 @@ function canCreate(entity: PrerequisiteEntity, role: string) {
 
 export function PrerequisiteQuickCreate({
   entity,
+  module,
   open,
   schoolId,
   role,
@@ -49,6 +52,7 @@ export function PrerequisiteQuickCreate({
   const { activeMembership } = useAuth();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [employeeNumber, setEmployeeNumber] = useState('');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
@@ -63,11 +67,14 @@ export function PrerequisiteQuickCreate({
   const [referenceError, setReferenceError] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [telemetryWarning, setTelemetryWarning] = useState('');
   const [hasEdits, setHasEdits] = useState(false);
   const [duplicates, setDuplicates] = useState<PrerequisiteRecord[]>([]);
   const [pendingInput, setPendingInput] = useState<CreatePrerequisiteInput | null>(null);
   const [duplicateChecked, setDuplicateChecked] = useState(false);
   const savingRef = useRef(false);
+  const correlationIdRef = useRef<string | null>(null);
+  const startedRef = useRef(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -77,6 +84,7 @@ export function PrerequisiteQuickCreate({
     if (!open) return;
     setFirstName('');
     setLastName('');
+    setEmployeeNumber('');
     setEmail('');
     setName('');
     setGradeLevel('');
@@ -85,6 +93,9 @@ export function PrerequisiteQuickCreate({
     setSelectedYearId(academicYearId ?? '');
     setDepartmentId('');
     setError('');
+    setTelemetryWarning('');
+    correlationIdRef.current = crypto.randomUUID();
+    startedRef.current = false;
     setHasEdits(false);
     setReferenceError('');
     setDuplicates([]);
@@ -187,7 +198,7 @@ export function PrerequisiteQuickCreate({
   const title = entity === 'teacher' ? 'Create teacher' : entity === 'class' ? 'Create class' : 'Create subject';
   const selectionLabel = entity === 'teacher' ? 'teacher' : entity;
   const canSave = entity === 'teacher'
-    ? Boolean(firstName.trim() && lastName.trim())
+    ? Boolean(firstName.trim() && lastName.trim() && employeeNumber.trim())
     : entity === 'class'
       ? Boolean(name.trim() && selectedCalendarId)
       : Boolean(name.trim());
@@ -199,6 +210,7 @@ export function PrerequisiteQuickCreate({
         schoolId,
         firstName,
         lastName,
+        employeeNumber,
         email,
         classId: contextClassId,
         subjectId: contextSubjectId,
@@ -224,6 +236,36 @@ export function PrerequisiteQuickCreate({
     };
   }
 
+  async function logEvent(
+    eventType: 'started' | 'completed' | 'failed',
+    options: {
+      recordId?: string;
+      relatedRecordId?: string;
+      outcome?: 'created' | 'selected_existing';
+      errorCode?: string;
+    } = {},
+  ) {
+    try {
+      await recordPrerequisiteQuickCreateEvent({
+        schoolId,
+        module,
+        entity,
+        eventType,
+        correlationId: correlationIdRef.current ?? (correlationIdRef.current = crypto.randomUUID()),
+        ...options,
+      });
+      return '';
+    } catch {
+      return 'Activity tracking could not be recorded. The school record can still be created, but this action may not appear in the audit history.';
+    }
+  }
+
+  async function ensureStarted() {
+    if (startedRef.current) return '';
+    startedRef.current = true;
+    return logEvent('started');
+  }
+
   async function save(input = pendingInput ?? getInput(), allowDuplicate = false) {
     if (!input || savingRef.current) return;
     const invalidField = drawerRef.current?.querySelector<HTMLInputElement | HTMLSelectElement>(':invalid');
@@ -235,7 +277,10 @@ export function PrerequisiteQuickCreate({
     savingRef.current = true;
     setSaving(true);
     setError('');
+    setTelemetryWarning('');
+    let startWarning = '';
     try {
+      startWarning = await ensureStarted();
       if (!duplicateChecked && !allowDuplicate) {
         const found = await findPrerequisiteDuplicates(input);
         setDuplicateChecked(true);
@@ -246,10 +291,23 @@ export function PrerequisiteQuickCreate({
         }
       }
       const record = await createPrerequisiteRecord(input);
-      onCreated(record, false);
+      const completionWarning = await logEvent('completed', {
+        recordId: record.id,
+        relatedRecordId: record.staff_profile_id ?? undefined,
+        outcome: 'created',
+      });
+      onCreated(record, false, completionWarning || startWarning || undefined);
       closeDrawer();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : `Could not create the ${selectionLabel}.`);
+      if (startedRef.current) {
+        const failureWarning = await logEvent('failed', {
+          errorCode: saveError && typeof saveError === 'object' && 'code' in saveError
+            ? String(saveError.code)
+            : 'operation_failed',
+        });
+        setTelemetryWarning(failureWarning || startWarning);
+      }
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -262,12 +320,28 @@ export function PrerequisiteQuickCreate({
     savingRef.current = true;
     setSaving(true);
     setError('');
+    setTelemetryWarning('');
+    let startWarning = '';
     try {
+      startWarning = await ensureStarted();
       await ensurePrerequisiteEligibility(entity, schoolId, record.id, contextClassId, contextSubjectId);
-      onCreated(record, true);
+      const completionWarning = await logEvent('completed', {
+        recordId: record.id,
+        relatedRecordId: record.staff_profile_id ?? undefined,
+        outcome: 'selected_existing',
+      });
+      onCreated(record, true, completionWarning || startWarning || undefined);
       closeDrawer();
     } catch (selectionError) {
       setError(selectionError instanceof Error ? selectionError.message : `Could not make this ${selectionLabel} eligible.`);
+      if (startedRef.current) {
+        const failureWarning = await logEvent('failed', {
+          errorCode: selectionError && typeof selectionError === 'object' && 'code' in selectionError
+            ? String(selectionError.code)
+            : 'operation_failed',
+        });
+        setTelemetryWarning(failureWarning || startWarning);
+      }
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -293,6 +367,7 @@ export function PrerequisiteQuickCreate({
           <label className="field"><span>First name <b aria-hidden="true">*</b></span><input autoComplete="given-name" required maxLength={80} value={firstName} onChange={(event) => { setFirstName(event.target.value); markEdited(); }} /></label>
           <label className="field"><span>Last name <b aria-hidden="true">*</b></span><input autoComplete="family-name" required maxLength={80} value={lastName} onChange={(event) => { setLastName(event.target.value); markEdited(); }} /></label>
         </div>
+        <label className="field"><span>Employee number <b aria-hidden="true">*</b></span><input required maxLength={40} value={employeeNumber} onChange={(event) => { setEmployeeNumber(event.target.value); markEdited(); }} /></label>
         <label className="field"><span>Email <small>(optional; does not create sign-in access)</small></span><input autoComplete="email" type="email" maxLength={254} value={email} onChange={(event) => { setEmail(event.target.value); markEdited(); }} /></label>
       </div>}
       {entity === 'class' && <div className="modal-form">
@@ -331,6 +406,7 @@ export function PrerequisiteQuickCreate({
         </button>
       </div>}
       {error && <ErrorState message={error} />}
+      {telemetryWarning && <p className="prerequisite-telemetry-warning" role="status">{telemetryWarning}</p>}
       <div className="modal-actions">
         <button type="button" className="button button-quiet" onClick={() => {
           if (!dirty || window.confirm('Discard the quick-create details? Your original form will remain unchanged.')) closeDrawer();

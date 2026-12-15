@@ -9,7 +9,7 @@ import { AppShell } from './AppShell';
 import { AuthScreen } from './AuthScreen';
 import { SchoolSetup } from './SchoolSetup';
 import { DashboardPage } from '../pages/DashboardPage';
-import { DirectoryPage } from '../pages/DirectoryPage';
+import { SubjectsPage } from '../pages/SubjectsPage';
 import { ClassStructurePage } from '../pages/ClassStructurePage';
 import { AcademicPages } from '../pages/AcademicPages';
 import { AttendancePage } from '../pages/AttendancePage';
@@ -279,7 +279,7 @@ export function ProtectedApp() {
           <Route path="/it-support" element={<ITHelpdeskPage />} />
           <Route path="/compliance" element={<CompliancePage />} />
           <Route path="/classes" element={<ClassStructurePage />} />
-          <Route path="/subjects" element={<DirectoryPage kind="subjects" />} />
+          <Route path="/subjects" element={<SubjectsPage />} />
           <Route path="/academic-calendar" element={<AcademicCalendarPage />} />
           <Route path="/learning" element={<TestMakerPage />} />
           <Route path="/curriculum-intelligence" element={<CurriculumIntelligencePage />} />
