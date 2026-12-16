@@ -32,9 +32,14 @@ export function MfaGate() {
     setError('');
     void (async () => {
       try {
-        if (activeMembership?.role === 'student') {
+        if (activeMembership?.role === 'student' || activeMembership?.role === 'teacher') {
           const { data: credentialStatus, error: credentialStatusError } = await requireSupabase()
-            .rpc('get_student_password_change_status', { target_school: schoolId });
+            .rpc(
+              activeMembership.role === 'teacher'
+                ? 'get_teacher_password_change_status'
+                : 'get_student_password_change_status',
+              { target_school: schoolId },
+            );
           if (credentialStatusError) throw credentialStatusError;
           const status = Array.isArray(credentialStatus) ? credentialStatus[0] : null;
           if (status?.must_change_password) {

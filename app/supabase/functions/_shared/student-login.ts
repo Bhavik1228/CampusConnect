@@ -1,10 +1,10 @@
-export function normalizeLoginName(value: string) {
+export function normalizeLoginName(value: string, fallback = 'student') {
   const normalized = value.normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '')
     .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
-  return normalized || 'student';
+  return normalized || fallback;
 }
 
 export function normalizeStudentLoginDomain(value: string) {

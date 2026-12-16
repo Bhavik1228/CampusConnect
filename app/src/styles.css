@@ -2977,6 +2977,13 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
 .staff-teacher-detail > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 11px; }
 .staff-teacher-detail > div > span { display: flex; flex-direction: column; gap: 5px; color: var(--cc-color-7d8396); font-size: 0.875rem; line-height: 1.5; }
 .staff-teacher-detail > div strong { color: var(--cc-color-53596f); font-size: 0.875rem; }
+.staff-credential-panel { margin-top: 16px; padding: 14px; border: 1px solid var(--cc-color-eff0f5); border-radius: 10px; background: var(--cc-color-f7f9ff); }
+.staff-credential-panel .section-heading { margin-bottom: 5px; }
+.staff-credential-panel .section-heading h3 { margin: 0; color: var(--cc-color-4b5268); font-size: 1rem; }
+.staff-credential-panel > .accounting-help { margin: 7px 0 12px; line-height: 1.55; }
+.teacher-credential-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 10px 0; padding: 10px; border: 1px solid var(--cc-color-eff0f5); border-radius: 8px; background: var(--cc-color-white); }
+.teacher-credential-summary > span, .teacher-credential-summary > small { color: var(--cc-color-777e92); font-size: 0.8rem; }
+.teacher-credential-summary > strong { overflow-wrap: anywhere; color: var(--cc-color-53596f); font-family: var(--font-mono, monospace); font-size: 0.9rem; }
 .staff-document-section { margin-top: 17px; padding-top: 13px; border-top: 1px solid var(--cc-color-eff0f5); }
 .staff-document-heading, .staff-document-heading > div { display: flex; align-items: center; gap: 7px; }
 .staff-document-heading { justify-content: space-between; }

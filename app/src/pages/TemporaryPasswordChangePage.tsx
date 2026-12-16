@@ -7,6 +7,7 @@ import { requireSupabase } from '../lib/supabase';
 
 export function TemporaryPasswordChangePage() {
   const { activeMembership, refreshMemberships, user } = useAuth();
+  const isTeacher = activeMembership?.role === 'teacher';
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -30,12 +31,15 @@ export function TemporaryPasswordChangePage() {
     setSaving(true);
     setError('');
     try {
-      const { data, error: invokeError } = await requireSupabase().functions.invoke('student-temporary-password-change', {
+      const { data, error: invokeError } = await requireSupabase().functions.invoke(
+        isTeacher ? 'teacher-temporary-password-change' : 'student-temporary-password-change',
+        {
         body: {
           schoolId: activeMembership.school_id,
           newPassword: password,
         },
-      });
+        },
+      );
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
       if (!data?.changed) throw new Error('The password change could not be confirmed.');
@@ -70,7 +74,7 @@ export function TemporaryPasswordChangePage() {
       <span className="brand-mark"><KeyRound size={22} /></span>
       <span className="eyebrow">One-time security step</span>
       <h1>Change your temporary password</h1>
-      <p>Choose a new password before using the Student Portal. The temporary password cannot continue to grant access.</p>
+      <p>Choose a new password before using the {isTeacher ? 'Teacher' : 'Student'} Portal. The temporary password cannot continue to grant access.</p>
       {error && <ErrorState message={error} />}
       <form className="settings-fields settings-fields-spaced" onSubmit={(event) => void changePassword(event)}>
         <label className="field"><span>New password</span>
