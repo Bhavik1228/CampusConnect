@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Building2, ChevronLeft, ChevronRight, Eye, Pencil, Plus, Save, Search, UserPlus, X } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, Download, Eye, Pencil, Plus, Save, Search, UserPlus, X } from 'lucide-react';
 import { ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import { normalizeTimeZone } from '../lib/timezone';
@@ -80,6 +80,12 @@ function makeSchoolForm(school: SchoolRecord): SchoolForm {
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString();
+}
+
+function csvCell(value: string | number | null | undefined) {
+  const text = String(value ?? '');
+  const safeText = /^[\t\r ]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replaceAll('"', '""')}"`;
 }
 
 export function SystemOwnerSchoolsPanel() {
@@ -232,11 +238,36 @@ export function SystemOwnerSchoolsPanel() {
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
+  function exportCurrentPage() {
+    const header = ['School ID', 'School', 'Type', 'Status', 'Subscription', 'Plan', 'Users', 'Students', 'Registered'];
+    const rows = schools.map((school) => [
+      school.id,
+      school.name,
+      school.school_type ? schoolTypeLabels[school.school_type] ?? school.school_type : '',
+      school.platform_status,
+      school.subscription_status,
+      school.subscription_plan,
+      school.user_count,
+      school.student_count,
+      school.created_at,
+    ]);
+    const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `campus-connect-schools-page-${page}-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   return (
     <section className="content-card system-owner-panel">
       <div className="system-owner-panel-heading">
         <div><span className="eyebrow">Platform administration</span><h2>All registered schools</h2><p>Manage school profiles, administrators, status and subscription access.</p></div>
-        <button className="button button-primary" onClick={startCreate}><Plus size={15} /> Register school</button>
+        <div className="system-owner-school-toolbar-actions">
+          <button className="button button-quiet" type="button" onClick={exportCurrentPage} disabled={!schools.length}><Download size={15} /> Export this page</button>
+          <button className="button button-primary" type="button" onClick={startCreate}><Plus size={15} /> Register school</button>
+        </div>
       </div>
       {error && <ErrorState message={error} />}
       {notice && <p className="inline-success" role="status">{notice}</p>}

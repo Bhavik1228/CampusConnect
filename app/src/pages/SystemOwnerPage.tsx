@@ -10,6 +10,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { invokeSystemOwnerAction } from '../lib/system-owner-actions';
 
 type Dashboard = {
+  generatedAt?: string;
   stats: {
     schools: number;
     activeSchools: number;
@@ -396,6 +397,20 @@ export function SystemOwnerPage() {
   const monthlyActiveUsers = monthlyUsage?.totals.activeUsers ?? 0;
   const maxDailyActiveUsers = Math.max(1, ...(usageAnalytics?.daily.map((day) => day.activeUsers) ?? []));
   const maxRoleUsers = Math.max(1, ...(dashboard?.roles.map((role) => role.users) ?? []));
+  const attentionCount = dashboard
+    ? dashboard.stats.pendingStorageRequests
+      + dashboard.pendingSupportCases
+      + dashboard.securityAlerts.count
+      + dashboard.openIncidents.count
+      + dashboard.alerts.schoolsWithoutAdmin
+      + dashboard.stats.suspendedSchools
+    : 0;
+  const healthIssues = systemHealth?.checks.filter((check) => check.status !== 'pass').length ?? 0;
+  const platformStatus = !systemHealth
+    ? systemHealthError ? 'Service checks unavailable' : 'Service checks pending'
+    : healthIssues
+      ? `${healthIssues} service check${healthIssues === 1 ? '' : 's'} need attention`
+      : 'All monitored services operational';
 
   async function setSchoolStatus(schoolId: string, status: 'active' | 'suspended') {
     setPendingAction(schoolId);
@@ -446,6 +461,28 @@ export function SystemOwnerPage() {
       {error && <ErrorState message={error} />}
       {notice && <p className="inline-success" role="status">{notice}</p>}
       {dashboard && <>
+        <section className="system-owner-pulse" aria-label="Platform pulse">
+          <div className="system-owner-pulse-intro">
+            <span className={`system-owner-pulse-status${systemHealth ? healthIssues ? ' attention' : ' healthy' : ' pending'}`}>
+              <span aria-hidden="true" />{platformStatus}
+            </span>
+            <h2>Platform at a glance</h2>
+            <p>School activity, service health, and operational work in one place.</p>
+          </div>
+          <div className="system-owner-pulse-metrics">
+            <div><span>Items to review</span><strong>{attentionCount.toLocaleString()}</strong></div>
+            <div><span>Services monitored</span><strong>{systemHealth ? `${systemHealth.checks.length - healthIssues} / ${systemHealth.checks.length}` : '—'}</strong></div>
+            <div><span>Latest deployment</span><strong>{deploymentStatus ? formatLabel(deploymentStatus.state) : 'Not available'}</strong></div>
+          </div>
+          <nav className="system-owner-pulse-actions" aria-label="Platform shortcuts">
+            <Link to="/system-owner/schools"><Building2 size={16} />Manage schools</Link>
+            <Link to="/system-owner/errors/incidents"><AlertTriangle size={16} />Review incidents</Link>
+            <Link to="/system-owner/api-health"><Server size={16} />Service health</Link>
+          </nav>
+          <p className="system-owner-pulse-updated">
+            Snapshot updated {dashboard.generatedAt ? formatDate(dashboard.generatedAt) : 'during this session'}
+          </p>
+        </section>
         <section className="system-owner-stat-grid" aria-label="Platform summary metrics">
           <article className="system-owner-stat">
             <span><Building2 size={17} /></span><small>Registered schools</small>

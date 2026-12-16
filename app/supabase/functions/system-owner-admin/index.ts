@@ -1263,24 +1263,56 @@ Deno.serve(async (request: Request) => {
     }
 
     if (payload.action === 'dashboard') {
-      const { data, error } = await serviceClient.rpc('platform_owner_dashboard');
-      if (error) throw error;
-      const { data: setupHealth, error: setupHealthError } = await serviceClient
-        .rpc('platform_owner_setup_health_overview');
-      if (setupHealthError) throw setupHealthError;
-      const { data: performanceRows, error: performanceError } = await serviceClient
-        .from('platform_performance_metrics')
-        .select('metric_name, metric_value')
-        .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
-        .order('created_at', { ascending: false })
-        .limit(5000);
-      if (performanceError) throw performanceError;
+      const securityAlertCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const [
+        dashboardResult,
+        setupHealthResult,
+        performanceResult,
+        supportCasesResult,
+        securityAlertsResult,
+        openIncidentsResult,
+      ] = await Promise.all([
+        serviceClient.rpc('platform_owner_dashboard'),
+        serviceClient.rpc('platform_owner_setup_health_overview'),
+        serviceClient.from('platform_performance_metrics')
+          .select('metric_name, metric_value')
+          .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+          .order('created_at', { ascending: false })
+          .limit(5000),
+        serviceClient.from('support_tickets')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['new', 'in_progress', 'waiting_on_requester']),
+        serviceClient.from('auth_login_failure_windows')
+          .select('alert_sent_at', { count: 'exact' })
+          .not('alert_sent_at', 'is', null)
+          .gte('alert_sent_at', securityAlertCutoff)
+          .order('alert_sent_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        serviceClient.from('platform_incidents')
+          .select('id,title,severity,status,started_at,affected_services', { count: 'exact' })
+          .in('status', ['investigating', 'identified', 'monitoring'])
+          .order('started_at', { ascending: false })
+          .limit(5),
+      ]);
+      if (dashboardResult.error) throw dashboardResult.error;
+      if (setupHealthResult.error) throw setupHealthResult.error;
+      if (performanceResult.error) throw performanceResult.error;
+      if (supportCasesResult.error) throw supportCasesResult.error;
+      if (securityAlertsResult.error) throw securityAlertsResult.error;
+      if (openIncidentsResult.error) throw openIncidentsResult.error;
+      const performanceRows = performanceResult.data ?? [];
+      const performanceValues = new Map<string, number[]>();
+      for (const row of performanceRows) {
+        const value = Number(row.metric_value);
+        if (!Number.isFinite(value) || value < 0) continue;
+        const values = performanceValues.get(row.metric_name) ?? [];
+        values.push(value);
+        performanceValues.set(row.metric_name, values);
+      }
       const performanceMetrics = ['lcp', 'inp', 'cls'].map((metricName) => {
-        const values = (performanceRows ?? [])
-          .filter((row) => row.metric_name === metricName)
-          .map((row) => Number(row.metric_value))
-          .filter((value) => Number.isFinite(value) && value >= 0)
-          .sort((left, right) => left - right);
+        const values = performanceValues.get(metricName) ?? [];
+        values.sort((left, right) => left - right);
         return {
           name: metricName,
           count: values.length,
@@ -1293,47 +1325,22 @@ Deno.serve(async (request: Request) => {
         && Deno.env.get('R2_ACCESS_KEY_ID')
         && Deno.env.get('R2_SECRET_ACCESS_KEY'),
       );
-      const securityAlertCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      const [supportCasesResult, securityAlertCountResult, latestSecurityAlertResult, openIncidentsResult] = await Promise.all([
-        serviceClient.from('support_tickets')
-          .select('id', { count: 'exact', head: true })
-          .in('status', ['new', 'in_progress', 'waiting_on_requester']),
-        serviceClient.from('auth_login_failure_windows')
-          .select('alert_sent_at', { count: 'exact', head: true })
-          .not('alert_sent_at', 'is', null)
-          .gte('alert_sent_at', securityAlertCutoff),
-        serviceClient.from('auth_login_failure_windows')
-          .select('alert_sent_at')
-          .not('alert_sent_at', 'is', null)
-          .gte('alert_sent_at', securityAlertCutoff)
-          .order('alert_sent_at', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        serviceClient.from('platform_incidents')
-          .select('id,title,severity,status,started_at,affected_services', { count: 'exact' })
-          .in('status', ['investigating', 'identified', 'monitoring'])
-          .order('started_at', { ascending: false })
-          .limit(5),
-      ]);
-      if (supportCasesResult.error) throw supportCasesResult.error;
-      if (securityAlertCountResult.error) throw securityAlertCountResult.error;
-      if (latestSecurityAlertResult.error) throw latestSecurityAlertResult.error;
-      if (openIncidentsResult.error) throw openIncidentsResult.error;
       return respond(200, {
         dashboard: {
-          ...data,
+          ...dashboardResult.data,
+          generatedAt: new Date().toISOString(),
           managedStorageConfigured,
           pendingSupportCases: supportCasesResult.count ?? 0,
           securityAlerts: {
             windowDays: 30,
-            count: securityAlertCountResult.count ?? 0,
-            latestAt: latestSecurityAlertResult.data?.alert_sent_at ?? null,
+            count: securityAlertsResult.count ?? 0,
+            latestAt: securityAlertsResult.data?.alert_sent_at ?? null,
           },
           openIncidents: {
             count: openIncidentsResult.count ?? 0,
             items: openIncidentsResult.data ?? [],
           },
-          setupHealth,
+          setupHealth: setupHealthResult.data,
           performance: {
             windowDays: 7,
             sampleCount: performanceRows?.length ?? 0,

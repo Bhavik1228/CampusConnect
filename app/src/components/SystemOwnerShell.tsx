@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Accessibility, Activity, AlertTriangle, Building2, ChevronDown, Gauge, History, LifeBuoy,
+  Accessibility, Activity, AlertTriangle, Bell, Building2, ChevronDown, Gauge, History, LifeBuoy,
   LogOut, Menu, Search, Server, Settings, ShieldAlert, UserRoundPlus, X,
   type LucideIcon,
 } from 'lucide-react';
@@ -67,6 +67,7 @@ const groups: OwnerNavigationGroup[] = [
     items: [
       { to: '/system-owner/maintenance', label: 'Maintenance mode', icon: ShieldAlert },
       { to: '/system-owner/releases', label: 'Release history', icon: History },
+      { to: '/system-owner/update-log', label: 'Platform update log', icon: Bell },
     ],
   },
   {
@@ -92,6 +93,7 @@ const titles: Record<string, string> = {
   '/system-owner/accessibility': 'Accessibility & browser tests',
   '/system-owner/support': 'Support requests',
   '/system-owner/administrators': 'Administrators & approvals',
+  '/system-owner/update-log': 'Platform update log',
 };
 
 export function SystemOwnerShell() {
@@ -113,6 +115,22 @@ export function SystemOwnerShell() {
   useEffect(() => {
     document.title = `${pageTitle} · Campus Connect`;
   }, [pageTitle]);
+
+  useEffect(() => {
+    function handleSearchShortcut(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      setMobileOpen(false);
+      if (location.pathname === '/system-owner/search') {
+        document.getElementById('system-owner-global-search-input')?.focus();
+      } else {
+        navigate('/system-owner/search');
+      }
+    }
+
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, [location.pathname, navigate]);
 
   async function logout() {
     setLogoutError('');
@@ -182,6 +200,7 @@ export function SystemOwnerShell() {
   }
 
   return <div className="app-layout system-owner-layout">
+    <a className="system-owner-skip-link" href="#system-owner-main-content">Skip to page content</a>
     <aside className="sidebar desktop-sidebar">{sidebar('desktop')}</aside>
     {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)}>
       <aside className="sidebar mobile-sidebar" onClick={(event) => event.stopPropagation()}>{sidebar('mobile')}</aside>
@@ -192,9 +211,17 @@ export function SystemOwnerShell() {
           <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={21} /></button>
           <span className="breadcrumbs">{administrator ? 'Administrator' : 'System owner'} <strong>{activeGroup ? `${activeGroup.title} / ${pageTitle}` : pageTitle}</strong></span>
         </div>
-        <span className="role-badge"><span></span>{administrator ? 'administrator · read only' : 'system owner'}</span>
+        <div className="system-owner-topbar-actions">
+          <NavLink className="system-owner-search-shortcut" to="/system-owner/search" aria-label="Search platform records, keyboard shortcut Control or Command K">
+            <Search size={16} /><span>Search platform</span><kbd>Ctrl / ⌘ K</kbd>
+          </NavLink>
+          <span className="role-badge"><span></span>{administrator ? 'administrator · read only' : 'system owner'}</span>
+        </div>
       </header>
-      <div className="page-content">{logoutError && <ErrorState message={logoutError} />}<Outlet context={{ administrator }} /></div>
+      <div className="page-content" id="system-owner-main-content" tabIndex={-1}>
+        {logoutError && <ErrorState message={logoutError} />}
+        <Outlet context={{ administrator }} />
+      </div>
       <footer className="workspace-footer"><span>Campus Connect</span><span>Exclusive platform administration</span></footer>
     </main>
   </div>;

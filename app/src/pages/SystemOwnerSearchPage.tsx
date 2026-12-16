@@ -110,6 +110,7 @@ export function SystemOwnerSearchPage() {
           <Search size={19} aria-hidden="true" />
           <span className="sr-only">Search platform records</span>
           <input
+            id="system-owner-global-search-input"
             type="search"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
