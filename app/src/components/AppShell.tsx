@@ -4,7 +4,7 @@ import {
   Activity, BookCopy, BookMarked, BookOpenCheck, BookOpenText, CalendarDays, Check, ChevronDown, ClipboardList, Globe,
   ChevronLeft, ClipboardCheck, GraduationCap, LayoutDashboard, LogOut, Menu,
   Settings, UsersRound, X, CalendarClock, CircleDollarSign, UserRoundPlus,
-  Award, BellRing, BriefcaseBusiness, Building2, FileStack, FileText, HeartPulse, ClipboardPlus, Search, Library, Truck, Wallet, ShieldAlert, Headphones,
+  Award, BellRing, BriefcaseBusiness, Building2, FileBadge2, FileStack, FileText, HeartPulse, ClipboardPlus, Search, Library, Truck, Wallet, ShieldAlert, Headphones,
   MessageCircle, Megaphone, ShieldCheck, LifeBuoy, RotateCcw,
   type LucideIcon,
 } from 'lucide-react';
@@ -47,6 +47,7 @@ const navigation: NavigationGroup[] = [
     { to: '/admissions', label: 'Admissions & enrolment', icon: UserRoundPlus, roles: ['school_admin', 'admissions_officer'], module: 'module_admissions' },
     { to: '/admissions/scheduling', label: 'Interview scheduling', icon: CalendarClock, roles: ['school_admin', 'admissions_officer'], module: 'module_admissions' },
     { to: '/staff', label: 'Staff & teachers', icon: BriefcaseBusiness, roles: ['school_admin', 'academic_coordinator', 'teacher', 'hr_staff_administrator'] },
+    { to: '/staff-credentials', label: 'Staff login credentials', icon: FileBadge2, roles: ['school_admin'] },
   ] },
   { id: 'finance', title: 'Finance', icon: CircleDollarSign, items: [
     { to: '/finance', label: 'Student fees', icon: CircleDollarSign, roles: ['finance_manager', 'accountant', 'bursar', 'cashier', 'auditor'], module: 'module_finance' },
@@ -129,7 +130,7 @@ const studentNavigation: NavigationGroup[] = [
 ];
 
 const pageNames: Record<string, string> = {
-  '/dashboard': 'Overview', '/students': 'Students', '/admissions': 'Admissions & enrolment', '/teachers': 'Teachers', '/staff': 'Staff & teachers',
+  '/dashboard': 'Overview', '/students': 'Students', '/admissions': 'Admissions & enrolment', '/teachers': 'Teachers', '/staff': 'Staff & teachers', '/staff-credentials': 'Staff login credentials',
   '/guardian-contact-verification': 'Guardian contact verification',
   '/parent-access': 'Parent access',
   '/classes': 'Classes', '/subjects': 'Subjects', '/timetable': 'Timetable', '/attendance': 'Attendance',
@@ -248,6 +249,7 @@ export function AppShell() {
     '/guardian-contact-verification': 'students',
     '/admissions': 'admissions',
     '/staff': 'staff',
+    '/staff-credentials': 'staff',
     '/teachers': 'staff',
     '/website-management': 'website',
     '/admin-workflows': 'administrative_workflows',
@@ -295,6 +297,7 @@ export function AppShell() {
     '/students': 'students',
     '/teachers': 'staff',
     '/staff': 'staff',
+    '/staff-credentials': 'staff',
     '/classes': 'academics',
     '/subjects': 'academics',
     '/calendar': 'calendar',

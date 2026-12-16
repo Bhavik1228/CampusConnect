@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BriefcaseBusiness, Building2, CalendarCheck, CalendarDays, Clock3, Download, FileBadge2, FilePlus2, FileText, GraduationCap, KeyRound, MailPlus, Plus, Save, Search, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react';
+import { BriefcaseBusiness, Building2, CalendarCheck, CalendarDays, Clock3, Download, FileBadge2, FilePlus2, FileText, GraduationCap, MailPlus, Plus, Save, Search, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react';
 
 const specialistRoleDetails: Record<string, string> = {
   finance_manager: 'Manage fee structures, invoices, discounts, adjustments, and payments.',
@@ -47,8 +47,6 @@ import type { AppRole } from '../types/database';
 import { createPrerequisiteRecord } from '../lib/prerequisite-records';
 import { StaffOperationsPanel } from './StaffOperationsPanel';
 import { StaffDutyRosterPanel } from './StaffDutyRosterPanel';
-import { createTeacherLoginPdf, type TeacherLoginPdfFeature } from '../lib/teacher-login-pdf';
-import { archiveTeacherLoginPdf, downloadArchivedTeacherLoginPdf } from '../lib/teacher-login-pdf-archive';
 
 type EmploymentStatus = 'active' | 'on_leave' | 'inactive' | 'terminated';
 type InvitableRole = Exclude<AppRole, 'system_admin' | 'school_admin' | 'academic_coordinator' | 'student' | 'parent'>;
@@ -95,13 +93,6 @@ type TeacherProfile = {
   qualifications: string;
   status: 'active' | 'inactive' | 'graduated';
   employment_status: EmploymentStatus;
-};
-type TeacherCredentialStatus = {
-  hasCredentials: boolean;
-  loginIdentifier: string | null;
-  mustChangePassword: boolean | null;
-  handoverExpiresAt: string | null;
-  hasArchivedPdf: boolean;
 };
 type Department = { id: string; name: string };
 type StaffAccount = { profile_id: string; role: string };
@@ -169,17 +160,6 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-function isTeacherPdfFeature(value: unknown): value is TeacherLoginPdfFeature {
-  if (!value || typeof value !== 'object') return false;
-  const feature = value as Partial<TeacherLoginPdfFeature>;
-  return typeof feature.key === 'string'
-    && typeof feature.title === 'string'
-    && typeof feature.introduction === 'string'
-    && Array.isArray(feature.steps)
-    && feature.steps.every((step) => typeof step === 'string')
-    && typeof feature.tip === 'string';
-}
-
 function emptyForm(): StaffForm {
   return { ...EMPTY_FORM, class_ids: [], subject_ids: [], class_teacher_ids: [], hod_department_ids: [] };
 }
@@ -223,9 +203,6 @@ const [urlSearchParams, setUrlSearchParams] = useSearchParams();
 const showTeachersOnly = urlSearchParams.get('teachers') === '1';
 const [members, setMembers] = useState<{ profile_id: string; role: string; created_at: string; profile: { full_name: string; email: string | null } | null }[]>([]);
 const [membersLoading, setMembersLoading] = useState(false);
-const [teacherCredentialStatus, setTeacherCredentialStatus] = useState<TeacherCredentialStatus | null>(null);
-const [teacherCredentialLoading, setTeacherCredentialLoading] = useState(false);
-const [teacherCredentialWorking, setTeacherCredentialWorking] = useState(false);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -326,32 +303,6 @@ const [teacherCredentialWorking, setTeacherCredentialWorking] = useState(false);
   const selectedResponsibilities = selectedTeacher
     ? responsibilities.filter((item) => item.teacher_id === selectedTeacher.id)
     : [];
-
-  useEffect(() => {
-    let active = true;
-    if (!schoolId || !selectedTeacher || !isAdmin) {
-      setTeacherCredentialStatus(null);
-      setTeacherCredentialLoading(false);
-      return () => { active = false; };
-    }
-    setTeacherCredentialStatus(null);
-    setTeacherCredentialLoading(true);
-    void requireSupabase().functions.invoke('teacher-credential-setup', {
-      body: { schoolId, teacherId: selectedTeacher.id, mode: 'status' },
-    }).then(({ data, error: invokeError }) => {
-      if (invokeError) throw invokeError;
-      if (data?.error) throw new Error(data.error);
-      if (!data || typeof data.hasCredentials !== 'boolean' || typeof data.hasArchivedPdf !== 'boolean') {
-        throw new Error('Teacher credential status returned an invalid response.');
-      }
-      if (active) setTeacherCredentialStatus(data as TeacherCredentialStatus);
-    }).catch((statusError: unknown) => {
-      if (active) setError(errorMessage(statusError, 'Could not load teacher credential status.'));
-    }).finally(() => {
-      if (active) setTeacherCredentialLoading(false);
-    });
-    return () => { active = false; };
-  }, [schoolId, selectedTeacher?.id, isAdmin]);
 
   useEffect(() => {
     if (!schoolId || !selectedId || (!isAdmin && !isHrStaffAdmin)) {
@@ -650,91 +601,6 @@ const [teacherCredentialWorking, setTeacherCredentialWorking] = useState(false);
     }
   }
 
-  async function generateTeacherCredentials() {
-    if (!schoolId || !selectedStaff || !selectedTeacher) return;
-    if (teacherCredentialStatus?.hasCredentials
-      && !window.confirm('This will reset the teacher portal password and replace the saved login PDF. Continue?')) {
-      return;
-    }
-
-    setTeacherCredentialWorking(true);
-    setError('');
-    setSuccess('');
-    try {
-      const { data, error: invokeError } = await requireSupabase().functions.invoke('teacher-credential-setup', {
-        body: {
-          schoolId,
-          teacherId: selectedTeacher.id,
-          mode: teacherCredentialStatus?.hasCredentials ? 'reset' : 'provision',
-        },
-      });
-      if (invokeError) throw invokeError;
-      if (data?.error) throw new Error(data.error);
-      if (!data || typeof data.teacherId !== 'string'
-        || typeof data.name !== 'string'
-        || typeof data.employeeNumber !== 'string'
-        || typeof data.loginIdentifier !== 'string'
-        || typeof data.temporaryPassword !== 'string'
-        || typeof data.expiresAt !== 'string'
-        || !data.school || typeof data.school !== 'object'
-        || !Array.isArray(data.features)
-        || !data.features.every(isTeacherPdfFeature)) {
-        throw new Error('Teacher credential setup returned an invalid response.');
-      }
-
-      const schoolData = data.school as Record<string, unknown>;
-      const { doc, filename } = await createTeacherLoginPdf({
-        teacherId: data.teacherId,
-        name: data.name,
-        employeeNumber: data.employeeNumber,
-        loginIdentifier: data.loginIdentifier,
-        temporaryPassword: data.temporaryPassword,
-        expiresAt: data.expiresAt,
-      }, {
-        name: typeof schoolData.name === 'string' ? schoolData.name : activeMembership?.school.name ?? 'School',
-        contactEmail: typeof schoolData.contact_email === 'string' ? schoolData.contact_email : null,
-        contactPhone: typeof schoolData.contact_phone === 'string' ? schoolData.contact_phone : null,
-        address: typeof schoolData.address === 'string' ? schoolData.address : null,
-        website: typeof schoolData.website === 'string' ? schoolData.website : null,
-        primaryColor: typeof schoolData.primary_color === 'string' ? schoolData.primary_color : null,
-        logoUrl: typeof schoolData.logo_path === 'string' ? schoolData.logo_path : null,
-        timezone: typeof schoolData.timezone === 'string' ? schoolData.timezone : null,
-      }, data.features, `${window.location.origin}/login`);
-
-      const pdf = new Uint8Array(doc.output('arraybuffer'));
-      doc.save(filename);
-      setTeacherCredentialStatus({
-        hasCredentials: true,
-        loginIdentifier: data.loginIdentifier,
-        mustChangePassword: true,
-        handoverExpiresAt: data.expiresAt,
-        hasArchivedPdf: false,
-      });
-      try {
-        await archiveTeacherLoginPdf(schoolId, selectedTeacher.id, pdf);
-        setTeacherCredentialStatus((current) => current ? { ...current, hasArchivedPdf: true } : current);
-        setSuccess(`Credentials and the feature guide for ${data.name} were downloaded and securely archived.`);
-      } catch (archiveError) {
-        setError(`The credentials PDF was downloaded, but its encrypted archive failed: ${errorMessage(archiveError, 'Archive failed.')}`);
-      }
-    } catch (credentialError) {
-      setError(errorMessage(credentialError, 'Teacher credentials could not be generated.'));
-    } finally {
-      setTeacherCredentialWorking(false);
-    }
-  }
-
-  async function downloadTeacherCredentialsPdf() {
-    if (!schoolId || !selectedTeacher) return;
-    if (!window.confirm('This archived PDF contains a temporary password that may no longer work. Continue with the download?')) return;
-    setError('');
-    try {
-      await downloadArchivedTeacherLoginPdf(schoolId, selectedTeacher.id);
-    } catch (downloadError) {
-      setError(errorMessage(downloadError, 'The archived teacher login PDF could not be downloaded.'));
-    }
-  }
-
   async function uploadStaffDocument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!schoolId || !selectedStaff || !user) return;
@@ -887,7 +753,7 @@ const [teacherCredentialWorking, setTeacherCredentialWorking] = useState(false);
 
       {canManageDirectory && <nav className="staff-section-tabs" aria-label="Staff management workspace">
         <button type="button" className={staffSection === 'directory' ? 'active' : ''} onClick={() => setStaffSection('directory')}><BriefcaseBusiness size={15} />Directory</button>
-        <button type="button" className={staffSection === 'credentials' ? 'active' : ''} onClick={() => setStaffSection('credentials')}><FileBadge2 size={15} />Credentials &amp; expiry</button>
+        <button type="button" className={staffSection === 'credentials' ? 'active' : ''} onClick={() => setStaffSection('credentials')}><FileBadge2 size={15} />Certificates &amp; expiry</button>
         <button type="button" className={staffSection === 'attendance' ? 'active' : ''} onClick={() => setStaffSection('attendance')}><CalendarCheck size={15} />Attendance</button>
         <button type="button" className={staffSection === 'leave' ? 'active' : ''} onClick={() => setStaffSection('leave')}><CalendarDays size={15} />Leave &amp; coverage</button>
         <button type="button" className={staffSection === 'offboarding' ? 'active' : ''} onClick={() => setStaffSection('offboarding')}><ShieldCheck size={15} />Offboarding</button>
@@ -980,8 +846,6 @@ const [teacherCredentialWorking, setTeacherCredentialWorking] = useState(false);
               const issues = readinessIssues(person);
               return <button key={person.id} className={`staff-directory-item${selectedId === person.id ? ' selected' : ''}`} onClick={() => {
                 setSelectedId(person.id);
-                setTeacherCredentialStatus(null);
-                setTeacherCredentialLoading(Boolean(isAdmin && teacherByStaffId.has(person.id)));
                 setShowCreateForm(false);
                 setError('');
                 setSuccess('');
@@ -1045,49 +909,6 @@ const [teacherCredentialWorking, setTeacherCredentialWorking] = useState(false);
             <div><span>Phone</span><strong>{selectedStaff.phone || 'Not recorded'}</strong></div>
             <div><span>School account</span><strong>{isHrStaffAdmin ? 'Role verification unavailable' : (selectedStaff.profile_id ?? selectedTeacher?.profile_id) ? staffAccounts.find((account) => account.profile_id === (selectedStaff.profile_id ?? selectedTeacher?.profile_id))?.role.replace(/_/g, ' ') ?? 'Linked' : 'Not linked'}</strong></div>
           </div>
-          {isAdmin && selectedTeacher && <section className="staff-credential-panel">
-            <div className="section-heading">
-              <div><span className="eyebrow">Teacher portal</span><h3>Login credentials</h3></div>
-              <KeyRound size={18} className="muted-icon" />
-            </div>
-            <p className="accounting-help">Creates a separate teacher sign-in and a PDF with the credentials on page one and guides for the features currently enabled for this teacher. The existing staff email and account are not changed.</p>
-            {teacherCredentialLoading
-              ? <LoadingState label="Checking teacher portal credentials…" />
-              : <>
-                {teacherCredentialStatus?.loginIdentifier && <div className="teacher-credential-summary">
-                  <span>Teacher portal login</span><strong>{teacherCredentialStatus.loginIdentifier}</strong>
-                  <small>{teacherCredentialStatus.mustChangePassword ? 'Temporary password change is required on first sign-in.' : 'The temporary password has been changed.'}</small>
-                </div>}
-                <div className="staff-form-actions">
-                  <button
-                    className="button button-primary"
-                    type="button"
-                    onClick={() => void generateTeacherCredentials()}
-                    disabled={teacherCredentialWorking || teacherCredentialLoading || !teacherCredentialStatus
-                      || selectedStaff.employment_status !== 'active'
-                      || selectedTeacher.status !== 'active' || selectedTeacher.employment_status !== 'active'}
-                  >
-                    <KeyRound size={14} />
-                    {teacherCredentialWorking
-                      ? 'Generating PDF…'
-                      : teacherCredentialStatus?.hasCredentials
-                        ? 'Reset password & generate PDF'
-                        : 'Generate credentials & PDF'}
-                  </button>
-                  {teacherCredentialStatus?.hasArchivedPdf && <button
-                    className="button button-quiet"
-                    type="button"
-                    onClick={() => void downloadTeacherCredentialsPdf()}
-                    disabled={teacherCredentialWorking}
-                  >
-                    <Download size={14} />Download saved PDF
-                  </button>}
-                </div>
-                {(selectedStaff.employment_status !== 'active' || selectedTeacher.status !== 'active'
-                  || selectedTeacher.employment_status !== 'active')
-                  && <small className="accounting-help">Credentials are available only for active teacher profiles.</small>}
-              </>}
-          </section>}
           <section className={`staff-readiness-checklist${readinessIssues(selectedStaff).length ? ' needs-attention' : ''}`}>
             <h3>Role readiness</h3>
             {readinessIssues(selectedStaff).length

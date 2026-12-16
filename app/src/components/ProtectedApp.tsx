@@ -21,6 +21,7 @@ import { FinancePage } from '../pages/FinancePage';
 import { GradesResultsPage } from '../pages/GradesResultsPage';
 import { PublicSchoolWebsitePage } from '../pages/PublicSchoolWebsitePage';
 import { StaffManagementPage } from '../pages/StaffManagementPage';
+import { StaffCredentialsPage } from '../pages/StaffCredentialsPage';
 import { MessagingPage } from '../pages/MessagingPage';
 import { FamilyCommunicationsPage } from '../pages/FamilyCommunicationsPage';
 import { SchoolDataDashboardPage } from '../pages/SchoolDataDashboardPage';
@@ -262,6 +263,7 @@ export function ProtectedApp() {
           <Route path="/setup-health" element={<SetupHealthPage />} />
           <Route path="/academic-planning" element={<AcademicPlanningPage />} />
           <Route path="/student-credentials" element={<StudentCredentialSetupPage />} />
+          <Route path="/staff-credentials" element={<StaffCredentialsPage />} />
           <Route path="/behaviour/report/:recordId" element={<StudentBehaviourPage />} />
           <Route path="/students" element={<StudentsPage />} />
           <Route path="/guardian-contact-verification" element={<GuardianContactVerificationPage />} />

@@ -401,11 +401,11 @@ Deno.serve(async (request: Request) => {
     const schoolId = typeof payload.schoolId === 'string' ? payload.schoolId.trim() : '';
     const teacherId = typeof payload.teacherId === 'string' ? payload.teacherId.trim() : '';
     const mode = typeof payload.mode === 'string' ? payload.mode : 'provision';
-    if (!UUID_PATTERN.test(schoolId) || !UUID_PATTERN.test(teacherId)) {
-      return respond(400, { error: 'Choose a valid school and teacher.' });
-    }
-    if (!['provision', 'reset', 'status', 'archive_pdf', 'download_pdf'].includes(mode)) {
+    if (!['provision', 'reset', 'status', 'archive_pdf', 'download_pdf', 'list'].includes(mode)) {
       return respond(400, { error: 'Choose a supported teacher credential operation.' });
+    }
+    if (!UUID_PATTERN.test(schoolId) || (mode !== 'list' && !UUID_PATTERN.test(teacherId))) {
+      return respond(400, { error: 'Choose a valid school and teacher.' });
     }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -420,6 +420,44 @@ Deno.serve(async (request: Request) => {
       .maybeSingle();
     if (membershipError) throw membershipError;
     if (!adminMembership) return respond(403, { error: 'Only a school administrator can manage teacher portal accounts.' });
+
+    if (mode === 'list') {
+      const [teacherResult, staffResult, credentialResult] = await Promise.all([
+        adminClient.from('teacher_profiles')
+          .select('id,first_name,last_name,employee_number,status,employment_status,staff_profile_id')
+          .eq('school_id', schoolId).order('last_name').order('first_name').range(0, 999),
+        adminClient.from('staff_profiles')
+          .select('id,employee_number,employment_status')
+          .eq('school_id', schoolId).range(0, 999),
+        adminClient.from('teacher_credentials')
+          .select('teacher_id,login_identifier,must_change_password,handover_expires_at,login_pdf_storage_path')
+          .eq('school_id', schoolId).range(0, 999),
+      ]);
+      if (teacherResult.error) throw teacherResult.error;
+      if (staffResult.error) throw staffResult.error;
+      if (credentialResult.error) throw credentialResult.error;
+      const staffById = new Map((staffResult.data ?? []).map((staff) => [staff.id, staff]));
+      const credentialsByTeacher = new Map((credentialResult.data ?? []).map((credential) => [credential.teacher_id, credential]));
+      return respond(200, {
+        teachers: (teacherResult.data ?? []).map((teacher) => {
+          const staff = teacher.staff_profile_id ? staffById.get(teacher.staff_profile_id) : null;
+          const credential = credentialsByTeacher.get(teacher.id);
+          return {
+            teacherId: teacher.id,
+            name: `${teacher.first_name} ${teacher.last_name}`.trim(),
+            employeeNumber: staff?.employee_number || teacher.employee_number || '',
+            active: teacher.status === 'active'
+              && teacher.employment_status === 'active'
+              && (!staff || staff.employment_status === 'active'),
+            hasCredentials: Boolean(credential),
+            loginIdentifier: credential?.login_identifier ?? null,
+            mustChangePassword: credential?.must_change_password ?? null,
+            handoverExpiresAt: credential?.handover_expires_at ?? null,
+            hasArchivedPdf: Boolean(credential?.login_pdf_storage_path),
+          };
+        }),
+      });
+    }
 
     if (mode === 'status') {
       const { data: credential, error: credentialError } = await adminClient.from('teacher_credentials')
