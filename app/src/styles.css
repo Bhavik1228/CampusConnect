@@ -523,9 +523,29 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
 .table-person small { color: var(--cc-color-a1a5b3); font-size: 0.875rem; }
 .avatar-small { width: 29px; height: 29px; font-size: 0.875rem; }
 .mono-cell { color: var(--cc-color-777b90); font-family: var(--font-mono); font-size: 0.875rem; }
+.communications-page { gap: 18px; }
+.communications-heading { align-items: flex-end; }
+.communications-workspace { min-width: 0; padding: 18px; }
+.communications-tabs { display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.communications-tab { display: inline-flex; min-width: 0; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 13px 15px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 0.9rem; font-weight: 650; white-space: nowrap; cursor: pointer; transition: color 140ms ease, border-color 140ms ease, background 140ms ease; }
+.communications-tab:hover { background: var(--cc-color-f7f9ff); color: var(--ink); }
+.communications-tab.active { border-bottom-color: var(--color-primary); color: var(--color-primary); }
+.communications-tab:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -3px; }
+.communications-tab-context { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 2px 3px; }
+.communications-tab-context h2 { margin: 3px 0 4px; color: var(--ink); font-size: 1.15rem; }
+.communications-tab-context p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+.communications-tab-panel { min-width: 0; padding-top: 8px; }
+.communications-tab-panel:focus { outline: none; }
+.communications-embedded { gap: 15px; }
+.announcements-list-heading { align-items: center; }
+.communications-list-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px); align-items: center; gap: 10px; margin-bottom: 14px; }
+.communications-list-controls .table-search { min-width: 0; margin: 0; }
+.communications-list-controls .field { margin: 0; }
+.communications-list-controls select { width: 100%; min-height: 39px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--cc-color-fff); color: var(--ink); font: inherit; font-size: 0.875rem; }
 .family-communication-composer, .family-communication-history { min-width: 0; }
 .family-communication-card-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; color: var(--color-primary); }
 .family-communication-card-heading > svg { flex: none; margin-top: 2px; }
+.family-communication-card-heading > .button { flex: none; margin-left: auto; }
 .family-communication-card-heading h2 { margin: 0 0 4px; color: var(--ink); font-size: 1.05rem; }
 .family-communication-card-heading p { margin: 0; color: var(--muted); font-size: 0.875rem; }
 .family-communication-composer .field textarea { width: 100%; min-height: 110px; padding: 10px 11px; border: 1px solid var(--cc-color-e7e8ef); border-radius: 8px; color: var(--ink); font: inherit; font-size: 0.875rem; line-height: 1.5; resize: vertical; }
@@ -543,6 +563,16 @@ td strong { color: var(--cc-color-3e435a); font-weight: 600; }
 .family-communication-read-status { background: var(--cc-color-f4fcf7); color: var(--cc-color-287b58); }
 .family-communication-unread-status { background: var(--color-primary-soft); color: var(--color-primary-hover); }
 .family-communications-page .button:disabled { cursor: not-allowed; opacity: .65; }
+@media (max-width: 760px) {
+  .communications-page { gap: 14px; }
+  .communications-workspace { padding: 12px; }
+  .communications-tabs { margin: 0 -2px; }
+  .communications-tab { min-width: 132px; flex: none; padding: 12px 10px; }
+  .communications-tab-context { padding-top: 12px; }
+  .announcements-list-heading { align-items: flex-start; }
+  .communications-list-controls { grid-template-columns: 1fr; }
+  .family-communication-card-heading > .button { margin-left: auto; }
+}
 .school-data-dashboard-actions { display: flex; align-items: flex-end; gap: 10px; }
 .school-data-dashboard-actions .field { min-width: 175px; margin: 0; }
 .school-data-period { margin: -12px 0 0; color: var(--muted); font-size: 0.875rem; }

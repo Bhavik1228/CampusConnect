@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { PlatformBrandingProvider } from '../contexts/PlatformBrandingContext';
@@ -79,6 +79,7 @@ import { StudentBehaviourFamilyPage } from '../pages/StudentBehaviourFamilyPage'
 import { CurriculumIntelligencePage } from '../pages/CurriculumIntelligencePage';
 import { StudentProfilePage } from '../pages/StudentProfilePage';
 import { StudentCredentialSetupPage } from '../pages/StudentCredentialSetupPage';
+import { CommunicationsPage } from '../pages/CommunicationsPage';
 import { TemporaryPasswordChangePage } from '../pages/TemporaryPasswordChangePage';
 import { SystemOwnerAdministratorsPage } from '../pages/SystemOwnerAdministratorsPage';
 import { AdministratorPasswordPage } from '../pages/AdministratorPasswordPage';
@@ -206,6 +207,13 @@ function StudentManagementGate() {
     : <Outlet />;
 }
 
+function SchoolAdminCommunicationRedirect({ tab, children }: { tab: string; children: ReactNode }) {
+  const { activeMembership } = useAuth();
+  return activeMembership?.role === 'school_admin'
+    ? <Navigate to={`/communications?tab=${tab}`} replace />
+    : children;
+}
+
 export function ProtectedApp() {
   return (
     <PlatformBrandingProvider>
@@ -248,7 +256,7 @@ export function ProtectedApp() {
           <Route path="/my-profile" element={<StudentProfilePage />} />
           <Route path="/change-temporary-password" element={<TemporaryPasswordChangePage />} />
           <Route path="/behaviour/my" element={<StudentBehaviourFamilyPage />} />
-          <Route path="/announcements" element={<AnnouncementsPage />} />
+          <Route path="/announcements" element={<SchoolAdminCommunicationRedirect tab="announcements"><AnnouncementsPage /></SchoolAdminCommunicationRedirect>} />
           <Route path="/timetable" element={<TimetableDashboardPage />} />
           <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/courses-lessons" element={<CoursesLessonsPage />} />
@@ -264,9 +272,10 @@ export function ProtectedApp() {
           <Route path="/academic-planning" element={<AcademicPlanningPage />} />
           <Route path="/student-credentials" element={<StudentCredentialSetupPage />} />
           <Route path="/staff-credentials" element={<StaffCredentialsPage />} />
+          <Route path="/communications" element={<CommunicationsPage />} />
           <Route path="/behaviour/report/:recordId" element={<StudentBehaviourPage />} />
           <Route path="/students" element={<StudentsPage />} />
-          <Route path="/guardian-contact-verification" element={<GuardianContactVerificationPage />} />
+          <Route path="/guardian-contact-verification" element={<SchoolAdminCommunicationRedirect tab="guardian-contacts"><GuardianContactVerificationPage /></SchoolAdminCommunicationRedirect>} />
           <Route path="/parent-access" element={<ParentAccessPage />} />
           <Route path="/admissions" element={<AdmissionsPage />} />
           <Route path="/admissions/scheduling" element={<AdmissionInterviewSchedulingPage />} />
@@ -299,7 +308,7 @@ export function ProtectedApp() {
           <Route path="/settings" element={<SchoolSettingsPage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/accounting-staff" element={<Navigate to="/staff" replace />} />
-          <Route path="/family-communications" element={<FamilyCommunicationsPage />} />
+          <Route path="/family-communications" element={<SchoolAdminCommunicationRedirect tab="family"><FamilyCommunicationsPage /></SchoolAdminCommunicationRedirect>} />
           <Route path="/school-data" element={<SchoolDataDashboardPage />} />
           <Route path="/audit-log" element={<AuditLogPage />} />
           </Route>

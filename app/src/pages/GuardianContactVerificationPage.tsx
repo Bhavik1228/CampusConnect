@@ -34,6 +34,11 @@ const methodLabels: Record<VerificationMethod, string> = {
   document_review: 'Confirmed from documentation',
 };
 
+const methodsByChannel: Record<ContactChannel, VerificationMethod[]> = {
+  email: ['email_reply', 'in_person', 'document_review'],
+  phone: ['phone_call', 'in_person', 'document_review'],
+};
+
 function normalizedContact(channel: ContactChannel, value: string | null) {
   if (!value) return '';
   return channel === 'email' ? value.trim().toLowerCase() : value.trim().replace(/\s+/g, '');
@@ -43,7 +48,7 @@ function formatCheckedAt(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
-export function GuardianContactVerificationPage() {
+export function GuardianContactVerificationPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeMembership } = useAuth();
   const schoolId = activeMembership?.school_id;
   const canManage = activeMembership?.role === 'school_admin';
@@ -88,15 +93,18 @@ export function GuardianContactVerificationPage() {
       if (studentsResult.error) throw studentsResult.error;
       const studentsById = new Map(((studentsResult.data ?? []) as StudentContactRecord[]).map((student) => [student.id, student]));
       const verifications = (verificationsResult.data ?? []) as VerificationRecord[];
+      const studentsByParent = new Map<string, string[]>();
+      for (const link of links) {
+        const student = studentsById.get(link.student_id);
+        if (!student) continue;
+        const linkedStudents = studentsByParent.get(link.parent_id) ?? [];
+        linkedStudents.push(`${student.first_name} ${student.last_name} (${student.student_number})`);
+        studentsByParent.set(link.parent_id, linkedStudents);
+      }
       const records = parents.map((parent): GuardianRecord => {
-        const linkedStudents = links.filter((link) => link.parent_id === parent.id)
-          .flatMap((link) => {
-            const student = studentsById.get(link.student_id);
-            return student ? [`${student.first_name} ${student.last_name} (${student.student_number})`] : [];
-          });
         return {
           ...parent,
-          students: linkedStudents,
+          students: studentsByParent.get(parent.id) ?? [],
           emailVerification: verifications.find((item) => item.parent_id === parent.id && item.contact_channel === 'email') ?? null,
           phoneVerification: verifications.find((item) => item.parent_id === parent.id && item.contact_channel === 'phone') ?? null,
         };
@@ -155,11 +163,11 @@ export function GuardianContactVerificationPage() {
 
   if (!canManage) return <div className="page-stack"><ErrorState message="Guardian contact verification is available to school administrators only." /></div>;
 
-  return <div className="page-stack">
-    <div className="page-heading">
+  return   <div className={`page-stack guardian-verification-page${embedded ? ' communications-embedded' : ''}`}>
+  {!embedded && <div className="page-heading">
       <div><span className="eyebrow">{activeMembership?.school.name}</span><h1>Guardian contact verification</h1><p>Review and record the verification state of guardian email addresses and phone numbers linked to students.</p></div>
       <span className="guardian-verification-heading-icon"><ShieldCheck size={20} />Manual verification</span>
-    </div>
+  </div>}
     <p className="guardian-verification-notice">No email or text message is sent automatically. Mark a contact verified only after an actual reply, call, in-person confirmation, or document review.</p>
     {success && <p className="inline-success" role="status">{success}</p>}
     {error && <ErrorState message={error} />}
@@ -191,7 +199,7 @@ export function GuardianContactVerificationPage() {
                 {verification?.note && matchesVerifiedValue && <small className="guardian-contact-note">{verification.note}</small>}
                 {value && <div className="guardian-contact-actions">
                   <select aria-label={`Verification method for ${guardian.first_name} ${guardian.last_name} ${channel}`} value={methodByContact[key] ?? (channel === 'email' ? 'email_reply' : 'phone_call')} disabled={savingKey === key} onChange={(event) => setMethodByContact((current) => ({ ...current, [key]: event.target.value as VerificationMethod }))}>
-                    {Object.entries(methodLabels).map(([method, label]) => <option key={method} value={method}>{label}</option>)}
+                    {methodsByChannel[channel].map((method) => <option key={method} value={method}>{methodLabels[method]}</option>)}
                   </select>
                   <input aria-label={`Verification note for ${guardian.first_name} ${guardian.last_name} ${channel}`} value={noteByContact[key] ?? ''} maxLength={500} placeholder="Optional verification note" disabled={savingKey === key} onChange={(event) => setNoteByContact((current) => ({ ...current, [key]: event.target.value }))} />
                   <div>

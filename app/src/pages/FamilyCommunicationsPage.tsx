@@ -22,11 +22,28 @@ interface SchoolClass {
   name: string;
 }
 
+function isFamilyCommunication(value: unknown): value is FamilyCommunication {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<FamilyCommunication>;
+  return typeof item.communication_id === 'string'
+    && typeof item.title === 'string'
+    && typeof item.body === 'string'
+    && (typeof item.class_name === 'string' || item.class_name === null)
+    && typeof item.created_at === 'string'
+    && (typeof item.delivery_id === 'string' || item.delivery_id === null)
+    && (typeof item.delivered_at === 'string' || item.delivered_at === null)
+    && (typeof item.read_at === 'string' || item.read_at === null)
+    && typeof item.recipient_count === 'number'
+    && Number.isFinite(item.recipient_count)
+    && typeof item.read_count === 'number'
+    && Number.isFinite(item.read_count);
+}
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
-export function FamilyCommunicationsPage() {
+export function FamilyCommunicationsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeMembership } = useAuth();
   const schoolId = activeMembership?.school_id;
   const canManage = activeMembership?.role === 'school_admin' || activeMembership?.role === 'academic_coordinator';
@@ -52,7 +69,10 @@ export function FamilyCommunicationsPage() {
         target_school: schoolId,
       });
       if (communicationsError) throw communicationsError;
-      setCommunications((data ?? []) as FamilyCommunication[]);
+      if (!Array.isArray(data) || !data.every(isFamilyCommunication)) {
+        throw new Error('Family communications returned an invalid response.');
+      }
+      setCommunications(data);
       if (canManage) {
         const { data: classData, error: classesError } = await client
           .from('school_classes')
@@ -86,12 +106,17 @@ export function FamilyCommunicationsPage() {
     try {
       const { data, error: sendError } = await requireSupabase().rpc('send_family_communication', {
         target_school: schoolId,
-        communication_title: title,
-        communication_body: body,
+        communication_title: title.trim(),
+        communication_body: body.trim(),
         target_class: classId || null,
       });
       if (sendError) throw sendError;
-      const deliveredCount = Number(data?.[0]?.delivered_count ?? 0);
+      if (!Array.isArray(data) || data.length !== 1
+        || !Number.isInteger(data[0]?.delivered_count)
+        || data[0].delivered_count < 1) {
+        throw new Error('Family communication did not return a valid delivery result.');
+      }
+      const deliveredCount = data[0].delivered_count;
       setTitle('');
       setBody('');
       setClassId('');
@@ -135,8 +160,8 @@ export function FamilyCommunicationsPage() {
     </div>;
   }
 
-  return <div className="page-stack family-communications-page">
-    <div className="page-heading">
+  return <div className={`page-stack family-communications-page${embedded ? ' communications-embedded' : ''}`}>
+    {!embedded && <div className="page-heading">
       <div>
         <span className="eyebrow">{canManage ? 'School communication' : 'Family inbox'}</span>
         <h1>Family communication centre</h1>
@@ -147,7 +172,7 @@ export function FamilyCommunicationsPage() {
       <button className="button button-quiet" type="button" onClick={refresh} disabled={loading || refreshing}>
         <RefreshCw size={16} className={refreshing ? 'spin' : undefined} /> Refresh
       </button>
-    </div>
+    </div>}
 
     {error && <ErrorState message={error} />}
     {notice && <div className="family-communications-notice" role="status"><Check size={17} />{notice}</div>}
@@ -185,6 +210,9 @@ export function FamilyCommunicationsPage() {
         {canManage ? <UsersRound size={19} /> : <MailOpen size={19} />}
         <div><h2>{canManage ? 'Delivery history' : 'Your notices'}</h2>
           <p>{canManage ? 'Delivered means available in the linked family in-app inbox.' : 'Mark a notice as read after reviewing it.'}</p></div>
+        {embedded && <button className="button button-quiet" type="button" onClick={refresh} disabled={loading || refreshing}>
+          <RefreshCw size={15} className={refreshing ? 'spin' : undefined} />Refresh
+        </button>}
       </div>
       {loading ? <LoadingState label="Loading family communications…" />
         : communications.length === 0

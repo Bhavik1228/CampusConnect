@@ -43,7 +43,6 @@ const navigation: NavigationGroup[] = [
   { id: 'people', title: 'People', icon: UsersRound, items: [
     { to: '/students', label: 'Students', icon: GraduationCap },
     { to: '/parent-access', label: 'Parent access', icon: UserRoundPlus, roles: ['school_admin'] },
-    { to: '/guardian-contact-verification', label: 'Guardian contact verification', icon: ShieldCheck, roles: ['school_admin'] },
     { to: '/admissions', label: 'Admissions & enrolment', icon: UserRoundPlus, roles: ['school_admin', 'admissions_officer'], module: 'module_admissions' },
     { to: '/admissions/scheduling', label: 'Interview scheduling', icon: CalendarClock, roles: ['school_admin', 'admissions_officer'], module: 'module_admissions' },
     { to: '/staff', label: 'Staff & teachers', icon: BriefcaseBusiness, roles: ['school_admin', 'academic_coordinator', 'teacher', 'hr_staff_administrator'] },
@@ -79,6 +78,7 @@ const navigation: NavigationGroup[] = [
   ] },
   { id: 'website-communication', title: 'Website & Communication', icon: Globe, items: [
     { to: '/website-management', label: 'Website content', icon: Globe, roles: ['website_editor', 'website_publisher'] },
+    { to: '/communications', label: 'Communications', icon: MessageCircle, roles: ['school_admin'] },
     { to: '/family-communications', label: 'Family communications', icon: Megaphone, roles: ['school_admin', 'academic_coordinator', 'parent'], module: 'module_messaging' },
     { to: '/messaging', label: 'Messages', icon: MessageCircle, module: 'module_messaging' },
   ] },
@@ -131,6 +131,7 @@ const studentNavigation: NavigationGroup[] = [
 
 const pageNames: Record<string, string> = {
   '/dashboard': 'Overview', '/students': 'Students', '/admissions': 'Admissions & enrolment', '/teachers': 'Teachers', '/staff': 'Staff & teachers', '/staff-credentials': 'Staff login credentials',
+  '/communications': 'Communications',
   '/guardian-contact-verification': 'Guardian contact verification',
   '/parent-access': 'Parent access',
   '/classes': 'Classes', '/subjects': 'Subjects', '/timetable': 'Timetable', '/attendance': 'Attendance',
@@ -214,6 +215,14 @@ export function AppShell() {
     : location.pathname.startsWith('/behaviour/report/')
     ? '/behaviour'
     : location.pathname.startsWith('/visitors/verify/') ? '/visitors' : location.pathname;
+  const communicationsTab = new URLSearchParams(location.search).get('tab');
+  const policyPath = modulePath === '/communications'
+    ? communicationsTab === 'guardian-contacts'
+      ? '/guardian-contact-verification'
+      : communicationsTab === 'family'
+        ? '/family-communications'
+        : '/announcements'
+    : modulePath;
   const isHealthRoute = modulePath === '/health';
   const setupHealthReturn = location.state && typeof location.state === 'object'
     && 'setupHealthReturn' in location.state
@@ -274,9 +283,10 @@ export function AppShell() {
     '/family-communications': 'messaging',
     '/audit-log': 'audit',
   };
-  const permissionModule = permissionModuleForPath[modulePath];
+  const permissionModule = permissionModuleForPath[policyPath];
   const permissionDenied = Boolean(permissionModule && permissionSummary?.[permissionModule]?.access === false);
   const maintenanceModuleForPath: Record<string, string> = {
+    '/announcements': 'communication',
     '/guardian-contact-verification': 'students',
     '/admissions': 'admissions',
     '/timetable': 'timetable',
@@ -302,10 +312,15 @@ export function AppShell() {
     '/subjects': 'academics',
     '/calendar': 'calendar',
   };
-  const disabledModule = moduleForPath[modulePath] && modules?.[moduleForPath[modulePath]] === false;
+  const disabledModule = moduleForPath[policyPath] && modules?.[moduleForPath[policyPath]] === false;
   const isAccountingRole = ['finance_manager', 'accountant', 'bursar', 'cashier'].includes(activeMembership?.role ?? '');
   const roleNavigation = activeMembership?.role === 'student'
     ? studentNavigation
+    : activeMembership?.role === 'school_admin'
+    ? navigation.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.to !== '/announcements' && item.to !== '/family-communications'),
+    })).filter((group) => group.items.length > 0)
     : isLimitedRole
     ? navigation.map((group) => ({ ...group, items: group.items.filter((item) => rolePaths.includes(item.to)) }))
       .filter((group) => group.items.length > 0)
@@ -433,12 +448,12 @@ export function AppShell() {
           isRestrictedRole
             ? client.rpc(isHealthcareRole ? 'health_access_enabled' : 'visitor_access_enabled', { target_school: activeMembership.school_id })
             : client.from('school_module_settings')
-              .select('module_admissions,module_attendance,module_timetable,module_learning,module_assignments,module_assessment_results,module_finance,module_messaging,module_library,module_health,module_visitors')
+              .select('module_admissions,module_attendance,module_timetable,module_learning,module_assignments,module_assessment_results,module_finance,module_messaging,module_library,module_health,module_visitors,module_announcements')
               .eq('school_id', activeMembership.school_id)
               .maybeSingle(),
           client.rpc('platform_maintenance_status', {
             target_school: activeMembership.school_id,
-            target_module: maintenanceModuleForPath[modulePath] ?? null,
+            target_module: maintenanceModuleForPath[policyPath] ?? null,
           }),
         ]);
         if (moduleResult.error) throw moduleResult.error;
@@ -493,7 +508,7 @@ export function AppShell() {
       try {
         const { data, error } = await requireSupabase().rpc('platform_maintenance_status', {
           target_school: activeMembership.school_id,
-          target_module: maintenanceModuleForPath[modulePath] ?? null,
+          target_module: maintenanceModuleForPath[policyPath] ?? null,
         });
         if (error) throw error;
         if (!data || typeof data.active !== 'boolean') throw new Error('Maintenance status returned an invalid response.');
@@ -503,12 +518,13 @@ export function AppShell() {
         if (active) setModulesError(error instanceof Error ? error.message : 'Could not refresh maintenance status.');
       }
     };
+    void refreshStatus();
     const timer = window.setInterval(() => { void refreshStatus(); }, 20_000);
     return () => {
       active = false;
       window.clearInterval(timer);
     };
-  }, [activeMembership?.school_id, location.pathname]);
+  }, [activeMembership?.school_id, location.pathname, location.search]);
 
   useEffect(() => {
     const targetSchoolId = activeMembership?.school_id;

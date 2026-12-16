@@ -45,3 +45,9 @@ verify_jwt = false
 
 [functions.student-temporary-password-change]
 verify_jwt = false
+
+[functions.teacher-credential-setup]
+verify_jwt = false
+
+[functions.teacher-temporary-password-change]
+verify_jwt = false

@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Clock, Pencil, Plus, Send, Trash2, User, Users, ShieldCheck } from 'lucide-react';
+import { Clock, Pencil, Plus, Search, Send, Trash2, User, Users, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
-import { resolveTimeZone } from '../lib/timezone';
 import { StudentAnnouncementsPage } from './StudentAnnouncementsPage';
 
 type Audience = 'school' | 'class' | 'staff' | 'students' | 'parents';
@@ -62,17 +61,16 @@ function BuildingIcon({ className }: { className?: string }) {
   );
 }
 
-export function AnnouncementsPage() {
+export function AnnouncementsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { activeMembership } = useAuth();
   return activeMembership?.role === 'student'
     ? <StudentAnnouncementsPage />
-    : <AnnouncementManagementPage />;
+    : <AnnouncementManagementPage embedded={embedded} />;
 }
 
-function AnnouncementManagementPage() {
+function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
   const { activeMembership, user } = useAuth();
   const schoolId = activeMembership?.school_id;
-  const schoolTimeZone = resolveTimeZone(activeMembership?.school.timezone);
   const canManage = activeMembership?.role === 'school_admin' || activeMembership?.role === 'teacher';
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,6 +80,8 @@ function AnnouncementManagementPage() {
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -122,7 +122,7 @@ function AnnouncementManagementPage() {
     return () => {
       active = false;
     };
-  }, [schoolId, schoolTimeZone]);
+  }, [schoolId]);
 
   useEffect(() => {
     if (!schoolId || !canManage || audience !== 'class') {
@@ -141,8 +141,11 @@ function AnnouncementManagementPage() {
           .order('name');
         if (queryError) throw queryError;
         if (active) setClasses((data ?? []));
-      } catch {
-        if (active) setClasses([]);
+      } catch (loadError) {
+        if (active) {
+          setClasses([]);
+          setError(loadError instanceof Error ? `Classes could not be loaded: ${loadError.message}` : 'Classes could not be loaded.');
+        }
       } finally {
         if (active) setClassesLoading(false);
       }
@@ -154,6 +157,12 @@ function AnnouncementManagementPage() {
   }, [schoolId, canManage, audience]);
 
   const statusLabel = (a: Announcement) => (a.published_at ? 'Published' : 'Draft');
+  const visibleAnnouncements = announcements.filter((announcement) => {
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'published' ? Boolean(announcement.published_at) : !announcement.published_at);
+    const searchText = `${announcement.title} ${announcement.content} ${announcement.profiles?.full_name ?? ''} ${announcement.school_class?.name ?? ''}`;
+    return matchesStatus && searchText.toLowerCase().includes(query.trim().toLowerCase());
+  });
 
   async function saveAnnouncement(event: FormEvent) {
     event.preventDefault();
@@ -174,7 +183,7 @@ function AnnouncementManagementPage() {
     setSaving(true);
     try {
       const client = requireSupabase();
-      const publishedAt = publishNow ? new Date().toISOString() : null;
+      const publishedAt = publishNow ? editing?.published_at ?? new Date().toISOString() : null;
       const payload = {
         school_id: schoolId,
         class_id: audience === 'class' ? classId : null,
@@ -185,7 +194,7 @@ function AnnouncementManagementPage() {
         published_at: publishedAt,
       };
       if (editing) {
-        const { error: updateError } = await client
+        const { data: updated, error: updateError } = await client
           .from('announcements')
           .update({
             title: payload.title,
@@ -195,28 +204,26 @@ function AnnouncementManagementPage() {
             published_at: payload.published_at,
           })
           .eq('id', editing.id)
-          .eq('school_id', schoolId);
+          .eq('school_id', schoolId)
+          .select('id, school_id, class_id, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
+          .single();
         if (updateError) throw updateError;
-        setNotice(editing.published_at ? 'Announcement updated.' : 'Announcement updated and published.');
+        setAnnouncements((current) => current.map((announcement) => announcement.id === editing.id
+          ? updated as unknown as Announcement
+          : announcement));
+        setNotice(publishNow ? 'Announcement updated and published.' : 'Announcement updated as a draft.');
       } else {
-        const { error: insertError } = await client.from('announcements').insert(payload);
+        const { data: inserted, error: insertError } = await client.from('announcements')
+          .insert(payload)
+          .select('id, school_id, class_id, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
+          .single();
         if (insertError) throw insertError;
+        setAnnouncements((current) => [inserted as unknown as Announcement, ...current]);
         setNotice(publishNow ? 'Announcement published.' : 'Announcement saved as draft.');
       }
       resetForm();
       setFormOpen(false);
       setEditing(null);
-      setTimeout(() => {
-        void (async () => {
-          const client = requireSupabase();
-          const { data } = await client
-            .from('announcements')
-            .select('id')
-            .eq('school_id', schoolId)
-            .order('created_at', { ascending: false });
-          if (data) setAnnouncements(data as unknown as Announcement[]);
-        })();
-      }, 400);
     } catch (saveError) {
       setFormError(saveError instanceof Error ? saveError.message : 'The announcement could not be saved.');
     } finally {
@@ -229,15 +236,18 @@ function AnnouncementManagementPage() {
     setError('');
     try {
       const client = requireSupabase();
-      const { error: updateError } = await client
+      const publishedAt = currentlyPublished ? null : new Date().toISOString();
+      const { data: updated, error: updateError } = await client
         .from('announcements')
-        .update({ published_at: currentlyPublished ? null : new Date().toISOString() })
+        .update({ published_at: publishedAt })
         .eq('id', id)
-        .eq('school_id', schoolId);
+        .eq('school_id', schoolId)
+        .select('id, school_id, class_id, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
+        .single();
       if (updateError) throw updateError;
       setNotice(currentlyPublished ? 'Announcement unpublished.' : 'Announcement published.');
       setAnnouncements((current) =>
-        current.map((a) => (a.id === id ? { ...a, published_at: currentlyPublished ? null : new Date().toISOString() } : a)),
+        current.map((a) => (a.id === id ? updated as unknown as Announcement : a)),
       );
     } catch (publishError) {
       setError(publishError instanceof Error ? publishError.message : 'Could not update publication status.');
@@ -273,23 +283,14 @@ function AnnouncementManagementPage() {
   }
 
   return (
-    <div className="page-stack">
-      <div className="page-heading">
+    <div className={`page-stack announcements-management${embedded ? ' communications-embedded' : ''}`}>
+      {!embedded && <div className="page-heading">
         <div>
           <span className="eyebrow">School announcements</span>
           <h1>Announcements</h1>
           <p>Share updates with the school community, classes, staff, students, or parents.</p>
         </div>
-        {canManage && (
-          <button className="button button-primary" type="button" onClick={() => {
-            resetForm();
-            setEditing(null);
-            setFormOpen(true);
-          }}>
-            <Plus size={15} /> New announcement
-          </button>
-        )}
-      </div>
+      </div>}
 
       {error && <ErrorState message={error} />}
       {notice && <SuccessMessage message={notice} />}
@@ -298,15 +299,41 @@ function AnnouncementManagementPage() {
         <LoadingState label="Loading announcements…" />
       ) : (
         <section className="content-card" aria-label="Announcements">
-          <div className="section-heading">
+          <div className="section-heading announcements-list-heading">
             <div>
               <span className="eyebrow">Announcements</span>
-              <h2>{announcements.length} announcement{announcements.length === 1 ? '' : 's'}</h2>
+              <h2>{visibleAnnouncements.length} of {announcements.length} announcement{announcements.length === 1 ? '' : 's'}</h2>
             </div>
+            {canManage && (
+              <button className="button button-primary" type="button" onClick={() => {
+                resetForm();
+                setEditing(null);
+                setFormOpen(true);
+              }}>
+                <Plus size={15} /> New announcement
+              </button>
+            )}
+          </div>
+
+          <div className="communications-list-controls">
+            <label className="table-search">
+              <Search size={15} />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, message, author, or class" aria-label="Search announcements" />
+            </label>
+            <label className="field">
+              <span className="sr-only">Filter announcements by status</span>
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} aria-label="Filter announcements by status">
+                <option value="all">All statuses</option>
+                <option value="published">Published</option>
+                <option value="draft">Drafts</option>
+              </select>
+            </label>
           </div>
 
           {announcements.length === 0 ? (
             <EmptyState title="No announcements yet" detail="Create your first announcement to share updates with your school community." />
+          ) : visibleAnnouncements.length === 0 ? (
+            <EmptyState title="No matching announcements" detail="Change the search or status filter to see other announcements." />
           ) : (
             <div className="table-scroll">
               <table>
@@ -321,7 +348,7 @@ function AnnouncementManagementPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {announcements.map((announcement) => {
+                  {visibleAnnouncements.map((announcement) => {
                     const AudienceIcon = audienceIcons[announcement.audience];
                     return (
                       <tr key={announcement.id}>
