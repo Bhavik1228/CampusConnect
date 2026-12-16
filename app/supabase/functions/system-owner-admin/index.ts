@@ -10,6 +10,7 @@ const corsHeaders = {
 
 type OwnerRequest = {
   action?: unknown;
+  searchTerm?: unknown;
   email?: unknown;
   password?: unknown;
   administratorId?: unknown;
@@ -209,7 +210,7 @@ const administratorReadActions = new Set([
   'check', 'connection-test', 'system-health', 'error-dashboard', 'performance-dashboard',
   'api-health-dashboard', 'usage-analytics', 'incident-list', 'accessibility-test-issues',
   'deployment-status', 'release-history', 'support-inbox', 'dashboard', 'maintenance-dashboard',
-  'list-schools', 'get-platform-settings', 'list-change-requests', 'list-update-logs', 'complete-password-setup',
+  'list-schools', 'get-platform-settings', 'list-change-requests', 'list-update-logs', 'global-search', 'complete-password-setup',
 ]);
 
 const approvalActions = new Set([
@@ -810,6 +811,70 @@ Deno.serve(async (request: Request) => {
       return respond(200, {
         observedAt: new Date().toISOString(),
         checks: await checkConnections(supabaseUrl, serviceRoleKey),
+      });
+    }
+
+    if (payload.action === 'global-search') {
+      if (typeof payload.searchTerm !== 'string') {
+        return respond(400, { error: 'Enter at least two characters to search.' });
+      }
+      const searchTerm = payload.searchTerm.trim().replace(/[%_\\]/g, ' ').replace(/\s+/g, ' ').slice(0, 80);
+      if (searchTerm.length < 2) {
+        return respond(400, { error: 'Enter at least two characters to search.' });
+      }
+      const pattern = `%${searchTerm}%`;
+      const [schoolsResult, supportResult, incidentsResult] = await Promise.all([
+        serviceClient.from('schools')
+          .select('id,name,platform_status,created_at')
+          .ilike('name', pattern)
+          .order('name')
+          .limit(8),
+        serviceClient.from('support_tickets')
+          .select('id,title,school_name,category,status,created_at')
+          .ilike('title', pattern)
+          .order('created_at', { ascending: false })
+          .limit(8),
+        serviceClient.from('platform_incidents')
+          .select('id,title,severity,status,started_at,affected_services')
+          .ilike('title', pattern)
+          .order('started_at', { ascending: false })
+          .limit(8),
+      ]);
+      if (schoolsResult.error) throw schoolsResult.error;
+      if (supportResult.error) throw supportResult.error;
+      if (incidentsResult.error) throw incidentsResult.error;
+
+      return respond(200, {
+        results: [
+          ...(schoolsResult.data ?? []).map((school) => ({
+            id: school.id,
+            type: 'school',
+            title: school.name,
+            detail: 'School',
+            status: school.platform_status,
+            date: school.created_at,
+            href: '/system-owner/schools',
+          })),
+          ...(supportResult.data ?? []).map((ticket) => ({
+            id: ticket.id,
+            type: 'support',
+            title: ticket.title,
+            detail: `${ticket.school_name} · ${ticket.category.replaceAll('_', ' ')}`,
+            status: ticket.status,
+            date: ticket.created_at,
+            href: '/system-owner/support',
+          })),
+          ...(incidentsResult.data ?? []).map((incident) => ({
+            id: incident.id,
+            type: 'incident',
+            title: incident.title,
+            detail: incident.affected_services || 'Platform incident',
+            status: incident.status,
+            date: incident.started_at,
+            href: '/system-owner/errors/incidents',
+          })),
+        ].sort((left, right) => Date.parse(right.date) - Date.parse(left.date)),
+        limitPerType: 8,
       });
     }
 

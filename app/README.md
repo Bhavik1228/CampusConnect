@@ -18,6 +18,7 @@ Campus Connect is the Vite + React application for the school information and le
 - Learning-material library for PDF, Office, text, and video uploads, topic/subject/class organization, private previews/downloads, and class/school visibility
 - School-admin-managed connections to multiple school-owned private R2 buckets, encrypted server-side credentials, optional Campus Connect-managed R2, and per-resource bucket selection
 - System-owner dashboard for platform school/user/student/teacher totals, role statistics, school status management, platform activity, system alerts, and managed-storage request review
+- System-owner global search across school names, support request titles, and incident titles, with bounded results and direct navigation to each management area
 - Assignments and homework with class publishing, deadlines, instructions, attached learning resources, student text/file submissions, late-status tracking, and teacher marks/feedback
 - Assessment result entry with validated marks, calculated percentages, and searchable student attempt histories
 - Grades & results management with configurable school grading bands, teacher comments, approval and publication workflows, authorized audited corrections, student/parent result viewing, and individual or all-student PDF reports

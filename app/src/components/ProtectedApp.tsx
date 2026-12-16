@@ -81,6 +81,7 @@ import { StudentCredentialSetupPage } from '../pages/StudentCredentialSetupPage'
 import { TemporaryPasswordChangePage } from '../pages/TemporaryPasswordChangePage';
 import { SystemOwnerAdministratorsPage } from '../pages/SystemOwnerAdministratorsPage';
 import { AdministratorPasswordPage } from '../pages/AdministratorPasswordPage';
+import { SystemOwnerSearchPage } from '../pages/SystemOwnerSearchPage';
 
 function RouteGate({ authOnly = true, requireMembership = true }: { authOnly?: boolean; requireMembership?: boolean }) {
   const { user, loading, memberships } = useAuth();
@@ -221,6 +222,7 @@ export function ProtectedApp() {
         <Route path="/system-owner" element={<SystemOwnerGate />}>
           <Route element={<SystemOwnerShell />}>
             <Route index element={<SystemOwnerPage />} />
+            <Route path="search" element={<SystemOwnerSearchPage />} />
             <Route path="schools" element={<SystemOwnerSchoolsPage />} />
             <Route path="settings" element={<SystemOwnerSettingsPage />} />
             <Route path="maintenance" element={<SystemOwnerMaintenancePage />} />

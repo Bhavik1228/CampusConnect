@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Accessibility, Activity, AlertTriangle, Building2, ChevronDown, Gauge, History, LifeBuoy,
-  LogOut, Menu, Server, Settings, ShieldAlert, UserRoundPlus, X,
+  LogOut, Menu, Search, Server, Settings, ShieldAlert, UserRoundPlus, X,
   type LucideIcon,
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
@@ -79,6 +79,7 @@ const groups: OwnerNavigationGroup[] = [
 
 const titles: Record<string, string> = {
   '/system-owner': 'Overview',
+  '/system-owner/search': 'Global search',
   '/system-owner/schools': 'All schools',
   '/system-owner/settings': 'Platform settings',
   '/system-owner/maintenance': 'Maintenance mode',
@@ -134,6 +135,9 @@ export function SystemOwnerShell() {
       <nav className="side-navigation system-owner-navigation" aria-label="System owner navigation">
         <NavLink to="/system-owner" end onClick={() => setMobileOpen(false)} className={({ isActive }) => `nav-item dashboard-nav-item${isActive ? ' active' : ''}`}>
           <Gauge size={18} strokeWidth={1.8} /><span>Overview</span>
+        </NavLink>
+        <NavLink to="/system-owner/search" onClick={() => setMobileOpen(false)} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
+          <Search size={18} strokeWidth={1.8} /><span>Global search</span>
         </NavLink>
         {groups.map((group) => {
           const Icon = group.icon;
