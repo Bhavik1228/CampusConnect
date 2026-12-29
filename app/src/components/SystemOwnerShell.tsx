@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Accessibility, Activity, AlertTriangle, Bell, Building2, ChevronDown, Gauge, History, LifeBuoy,
+  Accessibility, Activity, AlertTriangle, Award, Bell, Building2, ChevronDown, Gauge, History, LifeBuoy,
   LogOut, Menu, Search, Server, Settings, ShieldAlert, UserRoundPlus, X,
   type LucideIcon,
 } from 'lucide-react';
@@ -55,6 +55,12 @@ const groups: OwnerNavigationGroup[] = [
     ],
   },
   {
+    id: 'wrapped',
+    title: 'Annual Summary',
+    icon: Award,
+    items: [{ to: '/system-owner/wrapped', label: 'Wrapped 2026', icon: Award }],
+  },
+  {
     id: 'support',
     title: 'Support Centre',
     icon: LifeBuoy,
@@ -68,6 +74,7 @@ const groups: OwnerNavigationGroup[] = [
       { to: '/system-owner/maintenance', label: 'Maintenance mode', icon: ShieldAlert },
       { to: '/system-owner/releases', label: 'Release history', icon: History },
       { to: '/system-owner/update-log', label: 'Platform update log', icon: Bell },
+      { to: '/system-owner/update-management', label: 'Update Management', icon: Bell },
     ],
   },
   {
@@ -94,6 +101,8 @@ const titles: Record<string, string> = {
   '/system-owner/support': 'Support requests',
   '/system-owner/administrators': 'Administrators & approvals',
   '/system-owner/update-log': 'Platform update log',
+  '/system-owner/update-management': 'Update Management',
+  '/system-owner/wrapped': 'Wrapped 2026',
 };
 
 export function SystemOwnerShell() {

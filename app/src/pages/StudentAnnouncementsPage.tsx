@@ -68,6 +68,9 @@ export function StudentAnnouncementsPage() {
           || (announcement.audience === 'class' && announcement.class_id === student.class_id)
         ));
         if (active) setAnnouncements(visibleAnnouncements);
+        await Promise.all(visibleAnnouncements.map((item) =>
+          client.rpc('mark_announcement_read', { target_announcement: item.id }),
+        ));
       } catch (loadError) {
         console.error('Student announcements failed to load.', loadError);
         if (active) setError(readableError(loadError));

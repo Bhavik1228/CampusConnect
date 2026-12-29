@@ -8,6 +8,7 @@ import { ErrorState, LoadingState } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { invokeSystemOwnerAction } from '../lib/system-owner-actions';
+import { CAMPUS_CONNECT_VERSION } from '../config/campus-connect-version';
 
 type Dashboard = {
   generatedAt?: string;
@@ -453,7 +454,7 @@ export function SystemOwnerPage() {
   return (
     <main className="system-owner-page">
       <header className="system-owner-header">
-        <div><span className="eyebrow">Platform overview</span><h1>System owner dashboard</h1><p>Cross-school activity, platform health, and operational priorities.</p></div>
+        <div><span className="eyebrow">Platform overview</span><h1>System owner dashboard</h1><p>Cross-school activity, platform health, and operational priorities.</p><small>Campus Connect {CAMPUS_CONNECT_VERSION}</small></div>
         <div className="system-owner-header-actions">
           <button className="button button-quiet" onClick={() => { void loadDashboard(true); void loadUsageAnalytics(); }} disabled={refreshing || usageLoading}><RefreshCw size={15} className={refreshing || usageLoading ? 'system-owner-spinning' : ''} /> Refresh</button>
         </div>

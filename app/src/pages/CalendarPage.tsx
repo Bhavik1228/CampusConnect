@@ -14,7 +14,7 @@ import {
 } from '../lib/calendar-pdf';
 
 type CalendarTab = 'overview' | 'month' | 'structure' | 'dates';
-type DateType = 'public_holiday' | 'closure' | 'examination' | 'activity' | 'special';
+type DateType = 'public_holiday' | 'closure' | 'examination' | 'activity' | 'special' | 'meeting' | 'reminder';
 type Calendar = { id: string; name: string; division_name: string | null; is_default: boolean };
 type AcademicYear = { id: string; name: string; start_date: string; end_date: string; is_current: boolean; calendar_id: string };
 type Term = { id: string; name: string; start_date: string; end_date: string; academic_year_id: string };
@@ -39,6 +39,8 @@ const dateTypes: { id: DateType; label: string }[] = [
   { id: 'examination', label: 'Examination' },
   { id: 'activity', label: 'Activity day' },
   { id: 'special', label: 'Special date' },
+  { id: 'meeting', label: 'Meeting' },
+  { id: 'reminder', label: 'Reminder' },
 ];
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

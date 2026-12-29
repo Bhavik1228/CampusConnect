@@ -1,0 +1,89 @@
+name: Friday release deployment
+
+"on":
+  workflow_dispatch:
+  schedule:
+    # 12:00 UTC = 15:00 GMT+03:00 (Africa/Dar_es_Salaam).
+    - cron: "0 12 * * 5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campus-connect-friday-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_PRODUCTION_URL: ${{ secrets.VERCEL_PRODUCTION_URL }}
+      ENABLE_FRIDAY_DEPLOYMENT: ${{ vars.ENABLE_FRIDAY_DEPLOYMENT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install and build
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Confirm deployment gate
+        shell: bash
+        run: |
+          if [ "$ENABLE_FRIDAY_DEPLOYMENT" != "true" ]; then
+            echo "Friday deployment is disabled by repository variable ENABLE_FRIDAY_DEPLOYMENT."
+            echo "The build completed, but no database, function or frontend deployment was performed."
+            exit 0
+          fi
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          test -n "$SUPABASE_PROJECT_REF"
+          test -n "$SUPABASE_DB_PASSWORD"
+          test -n "$VERCEL_TOKEN"
+          test -n "$VERCEL_ORG_ID"
+          test -n "$VERCEL_PROJECT_ID"
+          test -n "$VERCEL_PRODUCTION_URL"
+
+      - name: Apply Supabase migrations
+        if: ${{ vars.ENABLE_FRIDAY_DEPLOYMENT == 'true' }}
+        working-directory: app
+        run: |
+          npx supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Deploy Supabase functions
+        if: ${{ vars.ENABLE_FRIDAY_DEPLOYMENT == 'true' }}
+        working-directory: app
+        shell: bash
+        run: |
+          for function_dir in supabase/functions/*; do
+            [ -d "$function_dir" ] || continue
+            function_name="$(basename "$function_dir")"
+            [ "$function_name" = "_shared" ] && continue
+            npx supabase functions deploy "$function_name" --project-ref "$SUPABASE_PROJECT_REF"
+          done
+
+      - name: Deploy production frontend
+        if: ${{ vars.ENABLE_FRIDAY_DEPLOYMENT == 'true' }}
+        working-directory: app
+        run: |
+          npx vercel --prod --yes --token "$VERCEL_TOKEN" --scope "$VERCEL_ORG_ID" --project "$VERCEL_PROJECT_ID"
+
+      - name: Verify production frontend
+        if: ${{ vars.ENABLE_FRIDAY_DEPLOYMENT == 'true' }}
+        run: |
+          curl --fail --silent --show-error --max-time 60 "$VERCEL_PRODUCTION_URL" > /dev/null

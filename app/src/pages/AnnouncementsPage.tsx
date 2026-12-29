@@ -1,16 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Clock, Pencil, Plus, Search, Send, Trash2, User, Users, ShieldCheck } from 'lucide-react';
+import { Clock, Pencil, Plus, Search, Send, Trash2, User, Users, ShieldCheck, Building2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, ErrorState, LoadingState, SuccessMessage } from '../components/Feedback';
 import { requireSupabase } from '../lib/supabase';
 import { StudentAnnouncementsPage } from './StudentAnnouncementsPage';
 
-type Audience = 'school' | 'class' | 'staff' | 'students' | 'parents';
+type Audience = 'school' | 'class' | 'staff' | 'students' | 'parents' | 'department';
 
 type Announcement = {
   id: string;
   school_id: string;
   class_id: string | null;
+  department_id: string | null;
+  scheduled_at: string | null;
   author_id: string;
   title: string;
   content: string;
@@ -28,6 +30,7 @@ const audienceLabels: Record<Audience, string> = {
   staff: 'Staff only',
   students: 'Students only',
   parents: 'Parents only',
+  department: 'Department staff',
 };
 
 const audienceIcons: Record<Audience, React.ElementType> = {
@@ -36,7 +39,26 @@ const audienceIcons: Record<Audience, React.ElementType> = {
   staff: ShieldCheck,
   students: User,
   parents: User,
+  department: Building2,
 };
+
+const announcementTemplates = [
+  {
+    label: 'New Year greeting',
+    title: 'A New Year welcome',
+    content: 'Happy New Year from {{school_name}}. We look forward to a focused, successful year of learning and shared achievement.',
+  },
+  {
+    label: 'Reopening reminder',
+    title: 'School reopening reminder',
+    content: 'This is a reminder that school reopens on {{reopening_date}}. Please arrive on time, bring the required learning materials, and review the current academic calendar.',
+  },
+  {
+    label: 'Academic calendar notice',
+    title: 'Academic calendar update',
+    content: 'Please review the updated academic calendar for {{event_date}}: {{event_title}}. Confirm the relevant date, location, and any changes to the school day.',
+  },
+];
 
 function BuildingIcon({ className }: { className?: string }) {
   return (
@@ -81,14 +103,19 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'scheduled'>('all');
+  const [principalWelcome, setPrincipalWelcome] = useState('');
+  const [tracking, setTracking] = useState<Array<{ announcement_id: string; title: string; audience: Audience; scheduled_at: string | null; published_at: string | null; recipient_count: number; delivered_count: number; read_count: number }>>([]);
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [audience, setAudience] = useState<Audience>('school');
   const [classId, setClassId] = useState<string | null>(null);
+  const [departmentId, setDepartmentId] = useState<string | null>(null);
   const [publishNow, setPublishNow] = useState(true);
+  const [scheduledAt, setScheduledAt] = useState('');
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const [classesLoading, setClassesLoading] = useState(false);
 
   useEffect(() => {
@@ -106,7 +133,7 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
         const { data, error: queryError } = await client
           .from('announcements')
           .select(
-            'id, school_id, class_id, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)',
+            'id, school_id, class_id, department_id, scheduled_at, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)',
           )
           .eq('school_id', schoolId)
           .order('created_at', { ascending: false });
@@ -125,8 +152,33 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
   }, [schoolId]);
 
   useEffect(() => {
-    if (!schoolId || !canManage || audience !== 'class') {
+    if (!schoolId) return;
+    void requireSupabase().from('seasonal_settings').select('principal_welcome').eq('school_id', schoolId).maybeSingle()
+      .then(({ data }) => setPrincipalWelcome(data?.principal_welcome ?? ''));
+  }, [schoolId]);
+
+  useEffect(() => {
+    if (!schoolId || activeMembership?.role !== 'school_admin') {
+      setTracking([]);
+      return;
+    }
+    void requireSupabase().rpc('list_announcement_delivery_tracking', { target_school: schoolId })
+      .then(({ data, error: trackingError }) => {
+        if (!trackingError) setTracking((data ?? []) as typeof tracking);
+      });
+  }, [schoolId, activeMembership?.role, notice]);
+
+  useEffect(() => {
+    if (!activeMembership || activeMembership.role === 'school_admin' || announcements.length === 0) return;
+    void Promise.all(announcements.filter((item) => item.published_at).map((item) =>
+      requireSupabase().rpc('mark_announcement_read', { target_announcement: item.id }),
+    ));
+  }, [activeMembership, announcements]);
+
+  useEffect(() => {
+    if (!schoolId || !canManage || (audience !== 'class' && audience !== 'department')) {
       setClasses([]);
+      setDepartments([]);
       return;
     }
     setClassesLoading(true);
@@ -134,13 +186,15 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
     async function loadClasses() {
       try {
         const client = requireSupabase();
-        const { data, error: queryError } = await client
-          .from('school_classes')
-          .select('id, name')
-          .eq('school_id', schoolId)
-          .order('name');
-        if (queryError) throw queryError;
-        if (active) setClasses((data ?? []));
+        if (audience === 'class') {
+          const { data, error: queryError } = await client.from('school_classes').select('id, name').eq('school_id', schoolId).order('name');
+          if (queryError) throw queryError;
+          if (active) setClasses((data ?? []));
+        } else {
+          const { data, error: queryError } = await client.from('school_departments').select('id, name').eq('school_id', schoolId).order('name');
+          if (queryError) throw queryError;
+          if (active) setDepartments((data ?? []));
+        }
       } catch (loadError) {
         if (active) {
           setClasses([]);
@@ -156,10 +210,10 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
     };
   }, [schoolId, canManage, audience]);
 
-  const statusLabel = (a: Announcement) => (a.published_at ? 'Published' : 'Draft');
+  const statusLabel = (a: Announcement) => (a.published_at ? 'Published' : a.scheduled_at ? 'Scheduled' : 'Draft');
   const visibleAnnouncements = announcements.filter((announcement) => {
     const matchesStatus = statusFilter === 'all'
-      || (statusFilter === 'published' ? Boolean(announcement.published_at) : !announcement.published_at);
+      || (statusFilter === 'published' ? Boolean(announcement.published_at) : statusFilter === 'draft' ? !announcement.published_at && !announcement.scheduled_at : Boolean(announcement.scheduled_at && !announcement.published_at));
     const searchText = `${announcement.title} ${announcement.content} ${announcement.profiles?.full_name ?? ''} ${announcement.school_class?.name ?? ''}`;
     return matchesStatus && searchText.toLowerCase().includes(query.trim().toLowerCase());
   });
@@ -180,10 +234,21 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
       setFormError('Please select a class.');
       return;
     }
+    if (audience === 'department' && !departmentId) {
+      setFormError('Please select a department.');
+      return;
+    }
+    if (scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
+      setFormError('Scheduled announcements must be set for a future date and time.');
+      return;
+    }
     setSaving(true);
     try {
       const client = requireSupabase();
-      const publishedAt = publishNow ? editing?.published_at ?? new Date().toISOString() : null;
+      const shouldPublishExisting = Boolean(editing && !editing.published_at && publishNow && !scheduledAt);
+      const publishedAt = shouldPublishExisting
+        ? null
+        : publishNow && !scheduledAt ? editing?.published_at ?? new Date().toISOString() : null;
       const payload = {
         school_id: schoolId,
         class_id: audience === 'class' ? classId : null,
@@ -192,6 +257,7 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
         content: content.trim(),
         audience,
         published_at: publishedAt,
+        scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
       };
       if (editing) {
         const { data: updated, error: updateError } = await client
@@ -201,25 +267,48 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
             content: payload.content,
             audience: payload.audience,
             class_id: payload.class_id,
+            department_id: audience === 'department' ? departmentId : null,
             published_at: payload.published_at,
+            scheduled_at: payload.scheduled_at,
           })
           .eq('id', editing.id)
           .eq('school_id', schoolId)
-          .select('id, school_id, class_id, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
+          .select('id, school_id, class_id, department_id, scheduled_at, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
           .single();
         if (updateError) throw updateError;
         setAnnouncements((current) => current.map((announcement) => announcement.id === editing.id
           ? updated as unknown as Announcement
           : announcement));
-        setNotice(publishNow ? 'Announcement updated and published.' : 'Announcement updated as a draft.');
+        if (shouldPublishExisting) {
+          const { error: publishError } = await client.rpc('publish_school_announcement', { target_announcement: editing.id });
+          if (publishError) throw publishError;
+          const { data: published } = await client.from('announcements')
+            .select('id, school_id, class_id, department_id, scheduled_at, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
+            .eq('id', editing.id).eq('school_id', schoolId).single();
+          if (published) setAnnouncements((current) => current.map((announcement) => announcement.id === editing.id ? published as unknown as Announcement : announcement));
+        }
+        setNotice(scheduledAt ? 'Announcement updated and scheduled.' : publishNow ? 'Announcement updated and published.' : 'Announcement updated as a draft.');
       } else {
+        const { data: created, error: createError } = await client.rpc('create_school_announcement', {
+          target_school: schoolId,
+          p_title: payload.title,
+          p_content: payload.content,
+          p_audience: payload.audience,
+          p_class_id: payload.class_id,
+          p_department_id: audience === 'department' ? departmentId : null,
+          p_scheduled_at: payload.scheduled_at,
+          p_publish: publishNow && !scheduledAt,
+        });
+        if (createError) throw createError;
+        const announcementId = Array.isArray(created) ? created[0]?.announcement_id : created;
+        if (!announcementId) throw new Error('The announcement was created but its identifier was not returned.');
         const { data: inserted, error: insertError } = await client.from('announcements')
-          .insert(payload)
-          .select('id, school_id, class_id, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
+          .select('id, school_id, class_id, department_id, scheduled_at, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
+          .eq('id', announcementId)
           .single();
         if (insertError) throw insertError;
         setAnnouncements((current) => [inserted as unknown as Announcement, ...current]);
-        setNotice(publishNow ? 'Announcement published.' : 'Announcement saved as draft.');
+        setNotice(scheduledAt ? 'Announcement scheduled.' : publishNow ? 'Announcement published.' : 'Announcement saved as draft.');
       }
       resetForm();
       setFormOpen(false);
@@ -237,13 +326,13 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
     try {
       const client = requireSupabase();
       const publishedAt = currentlyPublished ? null : new Date().toISOString();
-      const { data: updated, error: updateError } = await client
-        .from('announcements')
-        .update({ published_at: publishedAt })
-        .eq('id', id)
-        .eq('school_id', schoolId)
-        .select('id, school_id, class_id, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)')
-        .single();
+      const { data: updated, error: updateError } = currentlyPublished
+        ? await client.from('announcements').update({ published_at: publishedAt }).eq('id', id).eq('school_id', schoolId)
+          .select('id, school_id, class_id, department_id, scheduled_at, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)').single()
+        : await client.rpc('publish_school_announcement', { target_announcement: id }).then(async ({ error: publishError }) => {
+          if (publishError) throw publishError;
+          return client.from('announcements').select('id, school_id, class_id, department_id, scheduled_at, author_id, title, content, audience, published_at, created_at, updated_at, profiles(full_name, email), school_class(name)').eq('id', id).eq('school_id', schoolId).single();
+        });
       if (updateError) throw updateError;
       setNotice(currentlyPublished ? 'Announcement unpublished.' : 'Announcement published.');
       setAnnouncements((current) =>
@@ -273,7 +362,9 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
     setContent('');
     setAudience('school');
     setClassId(null);
+    setDepartmentId(null);
     setPublishNow(true);
+    setScheduledAt('');
     setFormError('');
   }
 
@@ -326,6 +417,7 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
                 <option value="all">All statuses</option>
                 <option value="published">Published</option>
                 <option value="draft">Drafts</option>
+                <option value="scheduled">Scheduled</option>
               </select>
             </label>
           </div>
@@ -367,11 +459,11 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
                         </td>
                         <td>{announcement.profiles?.full_name ?? 'Unknown'}</td>
                         <td>
-                          <span className={`status-chip ${announcement.published_at ? 'published' : 'draft'}`}>
+                          <span className={`status-chip ${announcement.published_at ? 'published' : announcement.scheduled_at ? 'scheduled' : 'draft'}`}>
                             {statusLabel(announcement)}
                           </span>
                         </td>
-                        <td>{formatDate(announcement.published_at)}</td>
+                        <td>{formatDate(announcement.published_at ?? announcement.scheduled_at)}</td>
                         <td>
                           {canManage && (
                             <div className="action-row">
@@ -393,7 +485,9 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
                                   setContent(announcement.content);
                                   setAudience(announcement.audience);
                                   setClassId(announcement.class_id);
+                                  setDepartmentId(announcement.department_id);
                                   setPublishNow(!!announcement.published_at);
+                                  setScheduledAt(announcement.scheduled_at ? new Date(announcement.scheduled_at).toISOString().slice(0, 16) : '');
                                   setFormOpen(true);
                                 }}
                               >
@@ -438,6 +532,20 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
                 <span>Content</span>
                 <textarea value={content} onChange={(event) => setContent(event.target.value)} required maxLength={4000} rows={5} placeholder="Write your announcement here…" />
               </label>
+              <div className="field">
+                <span>Ready-made communication templates</span>
+                <div className="action-row">
+                  {announcementTemplates.map((template) => <button key={template.label} type="button" className="button button-quiet" onClick={() => {
+                    setTitle(template.title);
+                    setContent(template.content);
+                  }}>{template.label}</button>)}
+                  {principalWelcome && <button type="button" className="button button-quiet" onClick={() => {
+                    setTitle('Principal’s New Year welcome');
+                    setContent(principalWelcome);
+                  }}>Principal welcome</button>}
+                </div>
+                {!principalWelcome && <small>Set a principal welcome message in New Year experience settings.</small>}
+              </div>
               <label className="field">
                 <span>Audience</span>
                 <select value={audience} onChange={(event) => setAudience(event.target.value as Audience)}>
@@ -460,11 +568,25 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
                   {classesLoading && <span style={{ fontSize: '0.8125rem', color: 'var(--muted)' }}> Loading…</span>}
                 </label>
               )}
+              {audience === 'department' && (
+                <label className="field">
+                  <span>Department</span>
+                  <select value={departmentId ?? ''} onChange={(event) => setDepartmentId(event.target.value || null)} required>
+                    <option value="">Select a department</option>
+                    {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  </select>
+                </label>
+              )}
               <label className="field">
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <input type="checkbox" checked={publishNow} onChange={(event) => setPublishNow(event.target.checked)} />
                   {publishNow ? 'Publish immediately' : 'Save as draft'}
                 </span>
+              </label>
+              <label className="field">
+                <span>Schedule for (optional)</span>
+                <input type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
+                <small>Leave blank to publish immediately or save as draft. A future schedule overrides the publish checkbox.</small>
               </label>
             </div>
             {formError && <ErrorState message={formError} />}
@@ -481,6 +603,14 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
               </button>
             </div>
           </form>
+        </section>
+      )}
+      {activeMembership?.role === 'school_admin' && tracking.length > 0 && (
+        <section className="content-card" aria-label="Announcement delivery tracking">
+          <div className="section-heading"><div><span className="eyebrow">Delivery tracking</span><h2>Announcement reach</h2></div></div>
+          <div className="table-scroll"><table><thead><tr><th>Announcement</th><th>Audience</th><th>Timing</th><th>Recipients</th><th>Delivered</th><th>Read</th></tr></thead><tbody>
+            {tracking.map((item) => <tr key={item.announcement_id}><td><strong>{item.title}</strong></td><td>{audienceLabels[item.audience]}</td><td>{formatDate(item.published_at ?? item.scheduled_at)}</td><td>{item.recipient_count}</td><td>{item.delivered_count}</td><td>{item.read_count}</td></tr>)}
+          </tbody></table></div>
         </section>
       )}
     </div>

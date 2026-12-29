@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, LifeBuoy, LoaderCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
+import { NewYearLoading } from './NewYearExperience';
+import { isNewYearExperienceActive } from '../lib/new-year';
 import {
   createDiagnosticError,
   explainDiagnosticError,
@@ -12,6 +14,7 @@ import {
 } from '../lib/diagnostic-errors';
 
 export function LoadingState({ label = 'Loading your workspace…' }: { label?: string }) {
+  if (isNewYearExperienceActive()) return <div className="feedback"><NewYearLoading /><span>{label}</span></div>;
   return <div className="feedback"><LoaderCircle className="spin" size={20} aria-hidden="true" /><span>{label}</span></div>;
 }
 

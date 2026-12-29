@@ -14,6 +14,9 @@ import { ErrorState, LoadingState } from './Feedback';
 import type { AppRole } from '../types/database';
 import { requireSupabase } from '../lib/supabase';
 import { CommandPalette, openCommandPalette } from './CommandPalette';
+import { NewYearNotificationBanner } from './NewYearExperience';
+import { NewYearThemeToggle } from './NewYearExperience';
+import { isNewYearExperienceActive } from '../lib/new-year';
 
 type NavigationItem = { to: string; label: string; icon: LucideIcon; roles?: AppRole[]; module?: string };
 type NavigationGroup = { id: string; title: string; icon: LucideIcon; items: NavigationItem[] };
@@ -39,6 +42,15 @@ const navigation: NavigationGroup[] = [
     { to: '/classes', label: 'Classes & groups', icon: UsersRound },
     { to: '/subjects', label: 'Subjects', icon: BookMarked },
     { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  ] },
+  { id: 'productivity', title: 'Productivity', icon: CalendarClock, items: [
+    { to: '/productivity', label: 'Productivity workspace', icon: CalendarClock },
+    { to: '/academic-planner?tab=academic', label: 'Academic planner', icon: CalendarDays, roles: ['school_admin','academic_coordinator'] },
+    { to: '/school-goals?tab=goals', label: 'School goals', icon: Award, roles: ['school_admin','academic_coordinator'] },
+    { to: '/personal-goals?tab=personal', label: 'Personal goals', icon: Award, roles: ['school_admin','academic_coordinator','teacher','hr_staff_administrator'] },
+    { to: '/deadline-tracker?tab=deadlines', label: 'Deadline tracker', icon: CalendarClock },
+    { to: '/staff-task-board?tab=tasks', label: 'Staff task board', icon: ClipboardList },
+    { to: '/budget-planner?tab=budget', label: 'Budget planner', icon: CircleDollarSign, roles: ['school_admin','finance_manager','accountant','bursar','cashier'] },
   ] },
   { id: 'people', title: 'People', icon: UsersRound, items: [
     { to: '/students', label: 'Students', icon: GraduationCap },
@@ -88,12 +100,17 @@ const navigation: NavigationGroup[] = [
     { to: '/reports', label: 'Reports', icon: FileText, roles: ['school_admin', 'academic_coordinator', 'auditor'], module: 'module_reports' },
     { to: '/permissions', label: 'Roles & permissions', icon: ShieldCheck, roles: ['school_admin'] },
     { to: '/audit-log', label: 'Audit log', icon: ShieldCheck, roles: ['school_admin', 'auditor', 'compliance_audit_officer'] },
+    { to: '/new-year', label: 'New Year 2027', icon: Award, roles: ['school_admin'] },
+    { to: '/new-year-achievements', label: 'Achievements & memories', icon: Award, roles: ['school_admin','teacher','student','parent'] },
+    { to: '/wrapped', label: 'Wrapped 2026', icon: Award, roles: ['school_admin'] },
+    { to: '/readiness-2027', label: '2027 Readiness Centre', icon: ClipboardCheck, roles: ['school_admin'] },
   ] },
 ];
 
 const teacherNavigationPaths = new Set([
   '/timetable', '/classes', '/subjects', '/attendance', '/grades-results', '/calendar', '/library',
-  '/learning', '/assignments', '/courses-lessons', '/learning-materials', '/curriculum-intelligence', '/messaging', '/behaviour',
+  '/learning', '/assignments', '/courses-lessons', '/learning-materials', '/curriculum-intelligence', '/messaging', '/behaviour', '/wrapped',
+  '/personal-goals', '/deadline-tracker', '/staff-task-board', '/new-year-achievements',
 ]);
 const teacherNavigationLabels: Record<string, string> = {
   '/timetable': 'My timetable',
@@ -121,6 +138,9 @@ const studentNavigation: NavigationGroup[] = [
   ] },
   { id: 'my-school', title: 'My school', icon: UsersRound, items: [
     { to: '/my-profile', label: 'My profile', icon: UsersRound },
+    { to: '/update-centre', label: 'Update Centre', icon: BellRing },
+    { to: '/wrapped', label: 'Wrapped 2026', icon: Award },
+    { to: '/new-year-achievements', label: 'Achievements & memories', icon: Award },
   ] },
   { id: 'student-services', title: 'Services', icon: LifeBuoy, items: [
     { to: '/behaviour/my', label: 'Behaviour & achievements', icon: Award },
@@ -146,9 +166,20 @@ const pageNames: Record<string, string> = {
   '/permissions': 'Roles & permissions',
   '/setup-health': 'Setup & Data Health',
   '/academic-planning': 'Academic planning',
+  '/productivity': 'Productivity workspace',
+  '/academic-planner': 'Academic planner',
+  '/school-goals': 'School goals',
+  '/personal-goals': 'Personal goals',
+  '/deadline-tracker': 'Deadline tracker',
+  '/staff-task-board': 'Staff task board',
+  '/budget-planner': 'Budget planner',
   '/messaging': 'Messages', '/audit-log': 'Audit log', '/behaviour': 'Behaviour management',
   '/behaviour/my': 'My behaviour',
   '/my-profile': 'My profile',
+  '/update-centre': 'Update Centre',
+  '/wrapped': 'Wrapped 2026',
+  '/new-year-achievements': 'Achievements & memories',
+  '/readiness-2027': '2027 Readiness Centre',
   '/student-credentials': 'Student portal accounts',
   '/support': 'Support Bot',
   '/draft-recovery-demo': 'Draft recovery demo',
@@ -159,6 +190,7 @@ const pageNames: Record<string, string> = {
 export function AppShell() {
   const { activeMembership, memberships, selectSchool, signOut, user } = useAuth();
   const { platformName, logoUrl, maintenanceNotice } = usePlatformBranding();
+  const brandName = isNewYearExperienceActive() ? 'Campus Connect 2027' : platformName;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<string[]>([]);
@@ -184,7 +216,7 @@ export function AppShell() {
       '/dashboard', '/timetable', '/attendance', '/calendar', '/announcements',
       '/courses-lessons', '/learning-materials', '/assignments', '/grades-results',
       '/my-profile', '/behaviour/my', '/library', '/messaging',
-      '/change-temporary-password', '/account-security',
+      '/change-temporary-password', '/account-security', '/wrapped',
     ],
     auditor: ['/dashboard', '/school-data', '/finance', '/audit-log', '/account-security'],
     librarian: ['/dashboard', '/library', '/behaviour', '/account-security'],
@@ -342,7 +374,10 @@ export function AppShell() {
         || (isSecretaryRole && item.to === '/behaviour')),
     })).filter((group) => group.items.length > 0)
     : roleNavigationWithHod;
-  const accessibleNavigationGroups = visibleNavigation.map((group) => ({
+  const visibleNavigationWithUpdate = activeMembership?.role === 'student'
+    ? visibleNavigation
+    : [...visibleNavigation, { id: 'software', title: 'Software', icon: BellRing, items: [{ to: '/update-centre', label: 'Update Centre', icon: BellRing }] }];
+  const accessibleNavigationGroups = visibleNavigationWithUpdate.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
       (!item.roles || item.roles.includes(activeMembership?.role ?? 'student'))
@@ -786,7 +821,7 @@ export function AppShell() {
   function sidebarContent(collapsed: boolean, idPrefix: string) {
     return <>
       <div className="sidebar-top">
-        <a className="brand" href="/"><span className="brand-mark">{logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={20} />}</span><span>{platformName}</span></a>
+        <a className="brand" href="/"><span className="brand-mark">{logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={20} />}</span><span>{brandName}</span></a>
         <button
           type="button"
           className="icon-button sidebar-collapse-toggle"
@@ -849,10 +884,11 @@ export function AppShell() {
     <div className="app-layout">
       <aside className={`sidebar desktop-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`}>{sidebarContent(sidebarCollapsed, 'desktop')}</aside>
       {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)}><aside className="sidebar mobile-sidebar" onClick={(event) => event.stopPropagation()}>{sidebarContent(false, 'mobile')}</aside></div>}
+      <NewYearNotificationBanner />
       <main className="workspace">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={21} /></button><span className="breadcrumbs">Workspace <ChevronLeft size={14} className="crumb-chevron" /> <strong>{title}</strong></span></div>
-          <div className="topbar-actions"><button type="button" className="command-palette-trigger" aria-label="Search Campus Connect (Control K)" onClick={openCommandPalette}><Search size={16} /><span>Search</span><kbd>Ctrl K</kbd></button><span className="role-badge"><span></span>{activeMembership?.role.replace(/_/g, ' ')}</span></div>
+          <div className="topbar-actions"><NewYearThemeToggle /><button type="button" className="command-palette-trigger" aria-label="Search Campus Connect (Control K)" onClick={openCommandPalette}><Search size={16} /><span>Search</span><kbd>Ctrl K</kbd></button><span className="role-badge"><span></span>{activeMembership?.role.replace(/_/g, ' ')}</span></div>
         </header>
         <div className="page-content">
           {setupHealthReturn && location.pathname !== '/setup-health' && <aside className="setup-health-return-banner" role="status">

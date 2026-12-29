@@ -8,12 +8,15 @@ import { useAuth } from '../contexts/AuthContext';
 import { usePlatformBranding } from '../contexts/PlatformBrandingContext';
 import { getAuthErrorMessage } from '../lib/auth-errors';
 import { requireSupabase } from '../lib/supabase';
+import { isNewYearExperienceActive } from '../lib/new-year';
 import './AuthScreen.css';
 
 export function AuthScreen() {
   const { signIn, signUp, recoveryMode, finishPasswordRecovery } = useAuth();
   const { platformName, logoUrl } = usePlatformBranding();
   const location = useLocation();
+  const newYearActive = isNewYearExperienceActive();
+  const brandName = newYearActive ? 'Campus Connect 2027' : platformName;
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -83,16 +86,16 @@ export function AuthScreen() {
   return (
     <main className="cc-auth">
       <aside className="cc-auth__intro">
-        <Link className="cc-auth__brand" to="/" aria-label={`${platformName} home`}>
+        <Link className="cc-auth__brand" to="/" aria-label={`${brandName} home`}>
           <span className="cc-auth__brand-mark">
             {logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={20} />}
           </span>
-          <span>{platformName}</span>
+          <span>{brandName}</span>
         </Link>
 
         <div className="cc-auth__story">
-          <p className="cc-auth__eyebrow"><span />Free to use · Built for schools</p>
-          <h1>Bring your school’s everyday work into focus.</h1>
+          <p className="cc-auth__eyebrow"><span />{newYearActive ? 'Campus Connect 2027 · A new standard' : 'Free to use · Built for schools'}</p>
+          <h1>{newYearActive ? 'A new year. A new standard.' : 'Bring your school’s everyday work into focus.'}</h1>
           <p className="cc-auth__story-copy">
             Set up people, classes and attendance in one workspace, with access shaped around each school role.
           </p>
@@ -100,7 +103,7 @@ export function AuthScreen() {
           <div className="cc-auth__workspace" data-ui="school-workspace">
             <div className="cc-auth__workspace-top">
               <span className="cc-auth__workspace-mark"><BookOpenCheck size={16} /></span>
-              <span>{platformName}</span>
+              <span>{brandName}</span>
               <span className="cc-auth__workspace-context">School workspace</span>
             </div>
             <div className="cc-auth__workspace-body">
@@ -132,7 +135,7 @@ export function AuthScreen() {
           <span className="cc-auth__brand-mark">
             {logoUrl ? <img src={logoUrl} alt="" /> : <BookOpenCheck size={20} />}
           </span>
-          <span>{platformName}</span>
+          <span>{brandName}</span>
         </div>
 
         <form className="cc-auth__form" onSubmit={submit}>

@@ -595,6 +595,15 @@ Deno.serve(async (request: Request) => {
       });
     }
 
+    if (payload.action === 'wrapped-2026') {
+      if (!isOwner) return respond(403, { error: 'Only the system owner can view the platform Wrapped 2026.' });
+      const { data: wrapped, error: wrappedError } = await serviceClient.rpc('get_campus_wrapped_2026', {
+        target_school: null,
+      });
+      if (wrappedError) throw wrappedError;
+      return respond(200, { wrapped });
+    }
+
     if (payload.action === 'complete-password-setup') {
       if (!administrator) return respond(200, { completed: true });
       const { error: setupError } = await serviceClient.from('system_owner_administrators')
@@ -1106,6 +1115,90 @@ Deno.serve(async (request: Request) => {
     if (payload.action === 'deployment-status') {
       const { deployments } = await getVercelProductionDeployments(null, true, 1);
       return respond(200, { deploymentStatus: deployments[0] ?? null });
+    }
+
+    if (payload.action === 'list-releases') {
+      const { data: releases, error: releasesError } = await serviceClient
+        .from('platform_releases')
+        .select('id,version,title,summary,category_slug,status,scheduled_at,published_at,critical,notes,target_roles,target_school_ids,created_by,published_by,created_at,updated_at')
+        .order('created_at', { ascending: false });
+      if (releasesError) throw releasesError;
+      return respond(200, { releases: releases ?? [] });
+    }
+
+    if (payload.action === 'create-release') {
+      const version = typeof payload.version === 'string' ? payload.version.trim() : '';
+      const title = typeof payload.title === 'string' ? payload.title.trim() : '';
+      const summary = typeof payload.summary === 'string' ? payload.summary.trim() : '';
+      const categorySlug = payload.categorySlug;
+      const scheduledAt = payload.scheduledAt;
+      const targetRoles = payload.targetRoles;
+      const targetSchoolIds = payload.targetSchoolIds;
+      const roles = ['system_admin', 'school_admin', 'academic_coordinator', 'teacher', 'student', 'parent',
+        'finance_manager', 'accountant', 'bursar', 'cashier', 'accounts_payable_officer', 'auditor', 'librarian',
+        'website_editor', 'website_publisher', 'admissions_officer', 'hr_staff_administrator', 'transport_manager',
+        'facilities_manager', 'it_support_technician', 'safeguarding_officer', 'procurement_officer',
+        'compliance_audit_officer', 'nurse', 'doctor', 'secretary'];
+      if (!/^CC-[0-9]+\.[0-9]+\.[0-9]+$/.test(version) || title.length < 1 || title.length > 160
+        || summary.length < 1 || summary.length > 2000
+        || !['major', 'minor', 'patch', 'hotfix', 'security'].includes(categorySlug)
+        || !Array.isArray(targetRoles) || !targetRoles.every((role) => typeof role === 'string' && roles.includes(role))
+        || !Array.isArray(targetSchoolIds) || !targetSchoolIds.every(isUuid)
+        || (scheduledAt !== null && (typeof scheduledAt !== 'string' || Number.isNaN(Date.parse(scheduledAt))))
+        || (payload.notes !== undefined && (typeof payload.notes !== 'object' || payload.notes === null || Array.isArray(payload.notes)))) {
+        return respond(400, { error: 'Provide a valid CC-MAJOR.MINOR.PATCH version, title, summary, category, audience and optional schedule.' });
+      }
+      const status = scheduledAt ? 'scheduled' : 'draft';
+      const { data: release, error: insertError } = await serviceClient
+        .from('platform_releases')
+        .insert({
+          version, title, summary, category_slug: categorySlug, status,
+          scheduled_at: scheduledAt || null, critical: payload.critical === true,
+          notes: payload.notes ?? {}, target_roles: targetRoles, target_school_ids: targetSchoolIds,
+          created_by: user.id,
+        })
+        .select('id,version,title,summary,category_slug,status,scheduled_at,published_at,critical,notes,target_roles,target_school_ids,created_by,published_by,created_at,updated_at')
+        .single();
+      if (insertError) throw insertError;
+      return respond(200, { release });
+    }
+
+    if (payload.action === 'publish-release') {
+      if (!isUuid(payload.releaseId)) return respond(400, { error: 'Choose a valid release.' });
+      const { data: release, error: updateError } = await serviceClient
+        .from('platform_releases')
+        .update({ status: 'published', published_at: new Date().toISOString(), published_by: user.id, updated_at: new Date().toISOString() })
+        .eq('id', payload.releaseId)
+        .in('status', ['draft', 'scheduled'])
+        .select('id,version,title,summary,category_slug,status,scheduled_at,published_at,critical,notes,target_roles,target_school_ids,created_by,published_by,created_at,updated_at')
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!release) return respond(404, { error: 'The draft or scheduled release was not found.' });
+      return respond(200, { release });
+    }
+
+    if (payload.action === 'create-release-notification') {
+      const title = typeof payload.title === 'string' ? payload.title.trim() : '';
+      const body = typeof payload.body === 'string' ? payload.body.trim() : '';
+      if (title.length < 1 || title.length > 160 || body.length < 1 || body.length > 2000
+        || (payload.releaseId !== null && !isUuid(payload.releaseId))
+        || (payload.targetRole !== null && typeof payload.targetRole !== 'string')
+        || (payload.targetSchoolId !== null && !isUuid(payload.targetSchoolId))) {
+        return respond(400, { error: 'Provide valid notification text and audience.' });
+      }
+      const { data: notification, error: insertError } = await serviceClient
+        .from('release_notifications')
+        .insert({
+          release_id: payload.releaseId || null, notification_type: payload.notificationType ?? 'release_available',
+          title, body, target_role: payload.targetRole || null,
+          target_school_id: payload.targetSchoolId || null,
+          target_all_schools: payload.targetSchoolId ? false : true,
+          status: 'published', published_at: new Date().toISOString(), created_by: user.id,
+        })
+        .select('id,release_id,notification_type,title,body,target_role,target_school_id,target_all_schools,status,published_at,created_at')
+        .single();
+      if (insertError) throw insertError;
+      return respond(200, { notification });
     }
 
     if (payload.action === 'list-update-logs') {
