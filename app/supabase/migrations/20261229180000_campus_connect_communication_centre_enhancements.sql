@@ -1,16 +1,32 @@
 -- Communication Centre enhancements:
 -- department audiences, scheduled announcements, and delivery/read tracking.
 
-alter type public.audience_type add value if not exists 'department';
-
 alter table public.announcements
   add column if not exists department_id uuid,
   add column if not exists scheduled_at timestamptz;
 
-alter table public.announcements
-  add constraint announcements_school_department_fk
-  foreign key (school_id, department_id)
-  references public.school_departments(school_id, id) on delete set null (department_id);
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'announcements_school_department_fk'
+      and conrelid = 'public.announcements'::regclass
+  ) then
+    alter table public.announcements
+      add constraint announcements_school_department_fk
+      foreign key (school_id, department_id)
+      references public.school_departments(school_id, id) on delete set null (department_id);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'announcements_school_id_id_key'
+      and conrelid = 'public.announcements'::regclass
+  ) then
+    alter table public.announcements
+      add constraint announcements_school_id_id_key unique (school_id, id);
+  end if;
+end;
+$$;
 
 create table if not exists public.announcement_deliveries (
   id uuid primary key default gen_random_uuid(),
@@ -315,7 +331,7 @@ begin
     published_count := published_count + 1;
   end loop;
   return published_count;
-end if;
+end;
 $$;
 
 create or replace function public.list_announcement_delivery_tracking(target_school uuid)
@@ -399,7 +415,7 @@ begin
     perform cron.schedule(
       'publish_scheduled_school_announcements',
       '* * * * *',
-      $$select public.publish_scheduled_announcements();$$
+      $cron$select public.publish_scheduled_announcements();$cron$
     );
   end if;
 end;
