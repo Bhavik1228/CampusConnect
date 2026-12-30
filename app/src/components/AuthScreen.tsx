@@ -8,15 +8,13 @@ import { useAuth } from '../contexts/AuthContext';
 import { usePlatformBranding } from '../contexts/PlatformBrandingContext';
 import { getAuthErrorMessage } from '../lib/auth-errors';
 import { requireSupabase } from '../lib/supabase';
-import { isNewYearExperienceActive } from '../lib/new-year';
 import './AuthScreen.css';
 
 export function AuthScreen() {
   const { signIn, signUp, recoveryMode, finishPasswordRecovery } = useAuth();
   const { platformName, logoUrl } = usePlatformBranding();
   const location = useLocation();
-  const newYearActive = isNewYearExperienceActive();
-  const brandName = newYearActive ? 'Campus Connect 2027' : platformName;
+  const brandName = platformName;
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -94,8 +92,8 @@ export function AuthScreen() {
         </Link>
 
         <div className="cc-auth__story">
-          <p className="cc-auth__eyebrow"><span />{newYearActive ? 'Campus Connect 2027 · A new standard' : 'Free to use · Built for schools'}</p>
-          <h1>{newYearActive ? 'A new year. A new standard.' : 'Bring your school’s everyday work into focus.'}</h1>
+          <p className="cc-auth__eyebrow"><span />Free to use · Built for schools</p>
+          <h1>Bring your school’s everyday work into focus.</h1>
           <p className="cc-auth__story-copy">
             Set up people, classes and attendance in one workspace, with access shaped around each school role.
           </p>

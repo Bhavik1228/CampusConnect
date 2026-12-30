@@ -44,11 +44,6 @@ const audienceIcons: Record<Audience, React.ElementType> = {
 
 const announcementTemplates = [
   {
-    label: 'New Year greeting',
-    title: 'A New Year welcome',
-    content: 'Happy New Year from {{school_name}}. We look forward to a focused, successful year of learning and shared achievement.',
-  },
-  {
     label: 'Reopening reminder',
     title: 'School reopening reminder',
     content: 'This is a reminder that school reopens on {{reopening_date}}. Please arrive on time, bring the required learning materials, and review the current academic calendar.',
@@ -104,7 +99,6 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft' | 'scheduled'>('all');
-  const [principalWelcome, setPrincipalWelcome] = useState('');
   const [tracking, setTracking] = useState<Array<{ announcement_id: string; title: string; audience: Audience; scheduled_at: string | null; published_at: string | null; recipient_count: number; delivered_count: number; read_count: number }>>([]);
 
   const [title, setTitle] = useState('');
@@ -149,12 +143,6 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
     return () => {
       active = false;
     };
-  }, [schoolId]);
-
-  useEffect(() => {
-    if (!schoolId) return;
-    void requireSupabase().from('seasonal_settings').select('principal_welcome').eq('school_id', schoolId).maybeSingle()
-      .then(({ data }) => setPrincipalWelcome(data?.principal_welcome ?? ''));
   }, [schoolId]);
 
   useEffect(() => {
@@ -539,12 +527,7 @@ function AnnouncementManagementPage({ embedded }: { embedded: boolean }) {
                     setTitle(template.title);
                     setContent(template.content);
                   }}>{template.label}</button>)}
-                  {principalWelcome && <button type="button" className="button button-quiet" onClick={() => {
-                    setTitle('Principal’s New Year welcome');
-                    setContent(principalWelcome);
-                  }}>Principal welcome</button>}
                 </div>
-                {!principalWelcome && <small>Set a principal welcome message in New Year experience settings.</small>}
               </div>
               <label className="field">
                 <span>Audience</span>

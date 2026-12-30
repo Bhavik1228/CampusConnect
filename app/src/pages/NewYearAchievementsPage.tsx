@@ -4,14 +4,13 @@ import { jsPDF } from 'jspdf';
 import { useAuth } from '../contexts/AuthContext';
 import { requireSupabase } from '../lib/supabase';
 import { EmptyState, ErrorState, LoadingState } from '../components/Feedback';
-import './NewYearExperiencePage.css';
+import './NewYearAchievementsPage.css';
 
 type Badge = { title: string; detail: string };
 type Child = { student_id: string; student_name: string; badges: Badge[] };
 type AchievementData = { role: string; badges?: Badge[]; children?: Child[]; school_milestones?: Badge[] };
 type Memory = { id: string; title: string; description: string; memory_date: string; category: string; is_published: boolean };
 type Milestone = { id: string; title: string; description: string; target_date: string | null; status: string; progress: number };
-type Card = { id: string; name: string; greeting: string; recipient_type: string };
 
 function cleanBadges(value: unknown): Badge[] {
   return Array.isArray(value) ? value.filter((item): item is Badge =>
@@ -29,16 +28,6 @@ function downloadCertificate(title: string, name: string, badges: Badge[]) {
   badges.forEach((badge, index) => doc.text(`${index + 1}. ${badge.title} — ${badge.detail}`, 28, 148 + index * 13, { maxWidth: 154 }));
   doc.setTextColor(255,215,128); doc.text('Verified from existing Campus Connect records', 105, 265, { align: 'center' });
   doc.save(`${title.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}.pdf`);
-}
-
-function downloadGreeting(card: Card, schoolName: string) {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  doc.setFillColor(12,18,52); doc.rect(0,0,210,297,'F');
-  doc.setTextColor(255,215,128); doc.setFontSize(15); doc.text('CAMPUS CONNECT 2027',105,38,{align:'center'});
-  doc.setTextColor(255,255,255); doc.setFontSize(26); doc.text(card.name,105,82,{align:'center',maxWidth:170});
-  doc.setFontSize(15); doc.text(card.greeting,105,118,{align:'center',maxWidth:158});
-  doc.setTextColor(255,215,128); doc.setFontSize(12); doc.text(schoolName,105,240,{align:'center'});
-  doc.save(`${card.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-greeting-card.pdf`);
 }
 
 function downloadReport(schoolName: string, milestones: Badge[], memories: Memory[]) {
@@ -60,7 +49,6 @@ export function NewYearAchievementsPage() {
   const [data,setData]=useState<AchievementData|null>(null);
   const [memories,setMemories]=useState<Memory[]>([]);
   const [milestones,setMilestones]=useState<Milestone[]>([]);
-  const [cards,setCards]=useState<Card[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
@@ -78,13 +66,12 @@ export function NewYearAchievementsPage() {
       const {data:rpc,error:rpcError}=await client.rpc('get_new_year_achievements',{target_school:schoolId});
       if(rpcError) throw rpcError;
       setData(rpc as AchievementData);
-      const [{data:memoryData,error:memoryError},{data:milestoneData,error:milestoneError},{data:cardData,error:cardError}]=await Promise.all([
+      const [{data:memoryData,error:memoryError},{data:milestoneData,error:milestoneError}]=await Promise.all([
         client.from('new_year_memories').select('id,title,description,memory_date,category,is_published').eq('school_id',schoolId).order('memory_date',{ascending:false}),
         role==='school_admin'?client.from('new_year_milestones').select('id,title,description,target_date,status,progress').eq('school_id',schoolId).order('target_date',{ascending:true}):Promise.resolve({data:[],error:null}),
-        client.from('seasonal_cards').select('id,name,greeting,recipient_type').eq('school_id',schoolId).eq('is_active',true).order('created_at',{ascending:false}),
       ]);
-      if(memoryError) throw memoryError; if(milestoneError) throw milestoneError; if(cardError) throw cardError;
-      setMemories((memoryData??[]) as Memory[]); setMilestones((milestoneData??[]) as Milestone[]); setCards((cardData??[]) as Card[]);
+      if(memoryError) throw memoryError; if(milestoneError) throw milestoneError;
+      setMemories((memoryData??[]) as Memory[]); setMilestones((milestoneData??[]) as Milestone[]);
     } catch(caught){setError(caught instanceof Error?caught.message:'Could not load achievements and memories.');}
     finally{setLoading(false);}
   },[schoolId,role]);
@@ -119,6 +106,5 @@ export function NewYearAchievementsPage() {
       {data?.children?.map(child=>child.badges.length>0&&<section key={child.student_id}><h2>{child.student_name}</h2>{child.badges.map(b=><article className="content-card" key={b.title}><h3>{b.title}</h3><p>{b.detail}</p></article>)}</section>)}
     </>}
     <section><h2>Published school memories</h2>{memories.filter(x=>x.is_published).length?<div className="academic-overview-grid">{memories.filter(x=>x.is_published).map(x=><article className="content-card" key={x.id}><span className="eyebrow">{x.memory_date} · {x.category}</span><h3>{x.title}</h3><p>{x.description}</p></article>)}</div>:<EmptyState title="No published memories" detail="Published memories will appear here."/>}</section>
-    <section><h2>Downloadable New Year greeting cards</h2>{cards.length?<div className="academic-overview-grid">{cards.map(card=><article className="content-card" key={card.id}><h3>{card.name}</h3><p>{card.greeting}</p><button type="button" onClick={()=>downloadGreeting(card,activeMembership?.school.name??'School')}><Download size={15}/> Download card</button></article>)}</div>:<EmptyState title="No greeting cards" detail="Create a greeting card in New Year experience."/>}</section>
   </main>;
 }

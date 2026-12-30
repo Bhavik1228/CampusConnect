@@ -87,23 +87,9 @@ import { TemporaryPasswordChangePage } from '../pages/TemporaryPasswordChangePag
 import { SystemOwnerAdministratorsPage } from '../pages/SystemOwnerAdministratorsPage';
 import { AdministratorPasswordPage } from '../pages/AdministratorPasswordPage';
 import { SystemOwnerSearchPage } from '../pages/SystemOwnerSearchPage';
-import { NewYearLaunchPage } from '../pages/NewYearLaunchPage';
-import { NewYearExperiencePage } from '../pages/NewYearExperiencePage';
-import { NewYearWelcome } from './NewYearExperience';
-import { isNewYearExperienceActive } from '../lib/new-year';
 import { Wrapped2026Page } from '../pages/Wrapped2026Page';
 import { SchoolReadinessPage } from '../pages/SchoolReadinessPage';
 import { NewYearAchievementsPage } from '../pages/NewYearAchievementsPage';
-
-function NewYearWelcomeGate() {
-  const { user, activeMembership } = useAuth();
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    setOpen(Boolean(user && isNewYearExperienceActive()));
-  }, [user?.id]);
-  if (!open || !user) return null;
-  return <NewYearWelcome userId={user.id} schoolId={activeMembership?.school_id} onClose={() => setOpen(false)} />;
-}
 
 function RouteGate({ authOnly = true, requireMembership = true }: { authOnly?: boolean; requireMembership?: boolean }) {
   const { user, loading, memberships } = useAuth();
@@ -238,10 +224,8 @@ export function ProtectedApp() {
   return (
     <PlatformBrandingProvider>
       <UpdateLogBanner />
-      <NewYearWelcomeGate />
       <Routes>
       <Route path="/" element={<LandingPage />} />
-      <Route path="/2027" element={<NewYearLaunchPage />} />
       <Route path="/login" element={<LoginRoute />} />
       <Route path="/administrator-password" element={<AdministratorPasswordPage />} />
       <Route path="/mobile/install" element={<MobileInstallPage />} />
@@ -340,7 +324,6 @@ export function ProtectedApp() {
           <Route path="/prerequisite-demo" element={<PrerequisiteDemoPage />} />
           <Route path="/draft-recovery-demo" element={<DraftRecoveryDemoPage />} />
           <Route path="/settings" element={<SchoolSettingsPage />} />
-          <Route path="/new-year" element={<NewYearExperiencePage />} />
           <Route path="/new-year-achievements" element={<NewYearAchievementsPage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/accounting-staff" element={<Navigate to="/staff" replace />} />

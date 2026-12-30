@@ -14,9 +14,6 @@ import { ErrorState, LoadingState } from './Feedback';
 import type { AppRole } from '../types/database';
 import { requireSupabase } from '../lib/supabase';
 import { CommandPalette, openCommandPalette } from './CommandPalette';
-import { NewYearNotificationBanner } from './NewYearExperience';
-import { NewYearThemeToggle } from './NewYearExperience';
-import { isNewYearExperienceActive } from '../lib/new-year';
 
 type NavigationItem = { to: string; label: string; icon: LucideIcon; roles?: AppRole[]; module?: string };
 type NavigationGroup = { id: string; title: string; icon: LucideIcon; items: NavigationItem[] };
@@ -100,7 +97,6 @@ const navigation: NavigationGroup[] = [
     { to: '/reports', label: 'Reports', icon: FileText, roles: ['school_admin', 'academic_coordinator', 'auditor'], module: 'module_reports' },
     { to: '/permissions', label: 'Roles & permissions', icon: ShieldCheck, roles: ['school_admin'] },
     { to: '/audit-log', label: 'Audit log', icon: ShieldCheck, roles: ['school_admin', 'auditor', 'compliance_audit_officer'] },
-    { to: '/new-year', label: 'New Year 2027', icon: Award, roles: ['school_admin'] },
     { to: '/new-year-achievements', label: 'Achievements & memories', icon: Award, roles: ['school_admin','teacher','student','parent'] },
     { to: '/wrapped', label: 'Wrapped 2026', icon: Award, roles: ['school_admin'] },
     { to: '/readiness-2027', label: '2027 Readiness Centre', icon: ClipboardCheck, roles: ['school_admin'] },
@@ -190,7 +186,7 @@ const pageNames: Record<string, string> = {
 export function AppShell() {
   const { activeMembership, memberships, selectSchool, signOut, user } = useAuth();
   const { platformName, logoUrl, maintenanceNotice } = usePlatformBranding();
-  const brandName = isNewYearExperienceActive() ? 'Campus Connect 2027' : platformName;
+  const brandName = platformName;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<string[]>([]);
@@ -884,11 +880,10 @@ export function AppShell() {
     <div className="app-layout">
       <aside className={`sidebar desktop-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`}>{sidebarContent(sidebarCollapsed, 'desktop')}</aside>
       {mobileOpen && <div className="mobile-backdrop" onClick={() => setMobileOpen(false)}><aside className="sidebar mobile-sidebar" onClick={(event) => event.stopPropagation()}>{sidebarContent(false, 'mobile')}</aside></div>}
-      <NewYearNotificationBanner />
       <main className="workspace">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={21} /></button><span className="breadcrumbs">Workspace <ChevronLeft size={14} className="crumb-chevron" /> <strong>{title}</strong></span></div>
-          <div className="topbar-actions"><NewYearThemeToggle /><button type="button" className="command-palette-trigger" aria-label="Search Campus Connect (Control K)" onClick={openCommandPalette}><Search size={16} /><span>Search</span><kbd>Ctrl K</kbd></button><span className="role-badge"><span></span>{activeMembership?.role.replace(/_/g, ' ')}</span></div>
+          <div className="topbar-actions"><button type="button" className="command-palette-trigger" aria-label="Search Campus Connect (Control K)" onClick={openCommandPalette}><Search size={16} /><span>Search</span><kbd>Ctrl K</kbd></button><span className="role-badge"><span></span>{activeMembership?.role.replace(/_/g, ' ')}</span></div>
         </header>
         <div className="page-content">
           {setupHealthReturn && location.pathname !== '/setup-health' && <aside className="setup-health-return-banner" role="status">
