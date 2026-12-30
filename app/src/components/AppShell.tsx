@@ -134,7 +134,6 @@ const studentNavigation: NavigationGroup[] = [
   ] },
   { id: 'my-school', title: 'My school', icon: UsersRound, items: [
     { to: '/my-profile', label: 'My profile', icon: UsersRound },
-    { to: '/update-centre', label: 'Update Centre', icon: BellRing },
     { to: '/wrapped', label: 'Wrapped 2026', icon: Award },
     { to: '/new-year-achievements', label: 'Achievements & memories', icon: Award },
   ] },
@@ -172,7 +171,6 @@ const pageNames: Record<string, string> = {
   '/messaging': 'Messages', '/audit-log': 'Audit log', '/behaviour': 'Behaviour management',
   '/behaviour/my': 'My behaviour',
   '/my-profile': 'My profile',
-  '/update-centre': 'Update Centre',
   '/wrapped': 'Wrapped 2026',
   '/new-year-achievements': 'Achievements & memories',
   '/readiness-2027': '2027 Readiness Centre',
@@ -370,10 +368,7 @@ export function AppShell() {
         || (isSecretaryRole && item.to === '/behaviour')),
     })).filter((group) => group.items.length > 0)
     : roleNavigationWithHod;
-  const visibleNavigationWithUpdate = activeMembership?.role === 'student'
-    ? visibleNavigation
-    : [...visibleNavigation, { id: 'software', title: 'Software', icon: BellRing, items: [{ to: '/update-centre', label: 'Update Centre', icon: BellRing }] }];
-  const accessibleNavigationGroups = visibleNavigationWithUpdate.map((group) => ({
+  const accessibleNavigationGroups = visibleNavigation.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
       (!item.roles || item.roles.includes(activeMembership?.role ?? 'student'))

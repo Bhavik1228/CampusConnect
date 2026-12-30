@@ -210,12 +210,11 @@ const administratorReadActions = new Set([
   'check', 'connection-test', 'system-health', 'error-dashboard', 'performance-dashboard',
   'api-health-dashboard', 'usage-analytics', 'incident-list', 'accessibility-test-issues',
   'deployment-status', 'release-history', 'support-inbox', 'dashboard', 'maintenance-dashboard',
-  'list-schools', 'get-platform-settings', 'list-change-requests', 'list-update-logs', 'global-search', 'complete-password-setup',
+  'list-schools', 'get-platform-settings', 'list-change-requests', 'global-search', 'complete-password-setup',
 ]);
 
 const approvalActions = new Set([
   'save-incident', 'save-accessibility-test-issue', 'save-release-known-issues', 'update-support-ticket',
-  'create-update-log', 'deactivate-update-log',
   'set-global-maintenance', 'schedule-maintenance', 'set-scoped-maintenance', 'cancel-maintenance',
   'save-platform-settings', 'register-school', 'update-school', 'assign-school-admin',
   'set-school-status', 'review-storage-request',
@@ -225,8 +224,6 @@ const actionLabels: Record<string, string> = {
   'save-incident': 'Save system incident',
   'save-accessibility-test-issue': 'Update accessibility test issue',
   'save-release-known-issues': 'Update release notes',
-  'create-update-log': 'Create a platform update',
-  'deactivate-update-log': 'Deactivate a platform update',
   'update-support-ticket': 'Update support request',
   'set-global-maintenance': 'Change global maintenance settings',
   'schedule-maintenance': 'Schedule maintenance',
@@ -1141,137 +1138,6 @@ Deno.serve(async (request: Request) => {
       return respond(200, { deploymentStatus: deployments[0] ?? null });
     }
 
-    if (payload.action === 'list-releases') {
-      const { data: releases, error: releasesError } = await serviceClient
-        .from('platform_releases')
-        .select('id,version,title,summary,category_slug,status,scheduled_at,published_at,critical,notes,target_roles,target_school_ids,created_by,published_by,created_at,updated_at')
-        .order('created_at', { ascending: false });
-      if (releasesError) throw releasesError;
-      return respond(200, { releases: releases ?? [] });
-    }
-
-    if (payload.action === 'create-release') {
-      const version = typeof payload.version === 'string' ? payload.version.trim() : '';
-      const title = typeof payload.title === 'string' ? payload.title.trim() : '';
-      const summary = typeof payload.summary === 'string' ? payload.summary.trim() : '';
-      const categorySlug = payload.categorySlug;
-      const scheduledAt = payload.scheduledAt;
-      const targetRoles = payload.targetRoles;
-      const targetSchoolIds = payload.targetSchoolIds;
-      const roles = ['system_admin', 'school_admin', 'academic_coordinator', 'teacher', 'student', 'parent',
-        'finance_manager', 'accountant', 'bursar', 'cashier', 'accounts_payable_officer', 'auditor', 'librarian',
-        'website_editor', 'website_publisher', 'admissions_officer', 'hr_staff_administrator', 'transport_manager',
-        'facilities_manager', 'it_support_technician', 'safeguarding_officer', 'procurement_officer',
-        'compliance_audit_officer', 'nurse', 'doctor', 'secretary'];
-      if (!/^CC-[0-9]+\.[0-9]+\.[0-9]+$/.test(version) || title.length < 1 || title.length > 160
-        || summary.length < 1 || summary.length > 2000
-        || !['major', 'minor', 'patch', 'hotfix', 'security'].includes(categorySlug)
-        || !Array.isArray(targetRoles) || !targetRoles.every((role) => typeof role === 'string' && roles.includes(role))
-        || !Array.isArray(targetSchoolIds) || !targetSchoolIds.every(isUuid)
-        || (scheduledAt !== null && (typeof scheduledAt !== 'string' || Number.isNaN(Date.parse(scheduledAt))))
-        || (payload.notes !== undefined && (typeof payload.notes !== 'object' || payload.notes === null || Array.isArray(payload.notes)))) {
-        return respond(400, { error: 'Provide a valid CC-MAJOR.MINOR.PATCH version, title, summary, category, audience and optional schedule.' });
-      }
-      const status = scheduledAt ? 'scheduled' : 'draft';
-      const { data: release, error: insertError } = await serviceClient
-        .from('platform_releases')
-        .insert({
-          version, title, summary, category_slug: categorySlug, status,
-          scheduled_at: scheduledAt || null, critical: payload.critical === true,
-          notes: payload.notes ?? {}, target_roles: targetRoles, target_school_ids: targetSchoolIds,
-          created_by: user.id,
-        })
-        .select('id,version,title,summary,category_slug,status,scheduled_at,published_at,critical,notes,target_roles,target_school_ids,created_by,published_by,created_at,updated_at')
-        .single();
-      if (insertError) throw insertError;
-      return respond(200, { release });
-    }
-
-    if (payload.action === 'publish-release') {
-      if (!isUuid(payload.releaseId)) return respond(400, { error: 'Choose a valid release.' });
-      const { data: release, error: updateError } = await serviceClient
-        .from('platform_releases')
-        .update({ status: 'published', published_at: new Date().toISOString(), published_by: user.id, updated_at: new Date().toISOString() })
-        .eq('id', payload.releaseId)
-        .in('status', ['draft', 'scheduled'])
-        .select('id,version,title,summary,category_slug,status,scheduled_at,published_at,critical,notes,target_roles,target_school_ids,created_by,published_by,created_at,updated_at')
-        .maybeSingle();
-      if (updateError) throw updateError;
-      if (!release) return respond(404, { error: 'The draft or scheduled release was not found.' });
-      return respond(200, { release });
-    }
-
-    if (payload.action === 'create-release-notification') {
-      const title = typeof payload.title === 'string' ? payload.title.trim() : '';
-      const body = typeof payload.body === 'string' ? payload.body.trim() : '';
-      if (title.length < 1 || title.length > 160 || body.length < 1 || body.length > 2000
-        || (payload.releaseId !== null && !isUuid(payload.releaseId))
-        || (payload.targetRole !== null && typeof payload.targetRole !== 'string')
-        || (payload.targetSchoolId !== null && !isUuid(payload.targetSchoolId))) {
-        return respond(400, { error: 'Provide valid notification text and audience.' });
-      }
-      const { data: notification, error: insertError } = await serviceClient
-        .from('release_notifications')
-        .insert({
-          release_id: payload.releaseId || null, notification_type: payload.notificationType ?? 'release_available',
-          title, body, target_role: payload.targetRole || null,
-          target_school_id: payload.targetSchoolId || null,
-          target_all_schools: payload.targetSchoolId ? false : true,
-          status: 'published', published_at: new Date().toISOString(), created_by: user.id,
-        })
-        .select('id,release_id,notification_type,title,body,target_role,target_school_id,target_all_schools,status,published_at,created_at')
-        .single();
-      if (insertError) throw insertError;
-      return respond(200, { notification });
-    }
-
-    if (payload.action === 'list-update-logs') {
-      const { data: logs, error: logsError } = await serviceClient
-        .from('system_update_logs')
-        .select('id,title,message,target_role,created_by,created_at,is_active')
-        .order('created_at', { ascending: false });
-      if (logsError) throw logsError;
-      return respond(200, { logs: logs ?? [] });
-    }
-
-    if (payload.action === 'create-update-log') {
-      const title = typeof payload.title === 'string' ? payload.title.trim() : '';
-      const message = typeof payload.message === 'string' ? payload.message.trim() : '';
-      const targetRole = payload.targetRole;
-      const roles = [
-        'system_admin', 'school_admin', 'academic_coordinator', 'teacher', 'student', 'parent',
-        'finance_manager', 'accountant', 'bursar', 'cashier', 'accounts_payable_officer', 'auditor',
-        'librarian', 'website_editor', 'website_publisher', 'admissions_officer', 'hr_staff_administrator',
-        'transport_manager', 'facilities_manager', 'it_support_technician', 'safeguarding_officer',
-        'procurement_officer', 'compliance_audit_officer', 'nurse', 'doctor', 'secretary',
-      ];
-      if (title.length < 1 || title.length > 120 || message.length < 1 || message.length > 2000
-        || typeof targetRole !== 'string' || !roles.includes(targetRole)) {
-        return respond(400, { error: 'Provide a title up to 120 characters, a message up to 2,000 characters, and a valid target role.' });
-      }
-      const { data: log, error: insertError } = await serviceClient
-        .from('system_update_logs')
-        .insert({ title, message, target_role: targetRole, created_by: user.id, is_active: true })
-        .select('id,title,message,target_role,created_by,created_at,is_active')
-        .single();
-      if (insertError) throw insertError;
-      return respond(200, { log });
-    }
-
-    if (payload.action === 'deactivate-update-log') {
-      if (!isUuid(payload.updateLogId)) {
-        return respond(400, { error: 'Choose a valid platform update to deactivate.' });
-      }
-      const { data: log, error: updateError } = await serviceClient
-        .from('system_update_logs')
-        .update({ is_active: false })
-        .eq('id', payload.updateLogId)
-        .select('id,is_active')
-        .maybeSingle();
-      if (updateError) throw updateError;
-      if (!log) return respond(404, { error: 'The platform update was not found.' });
-      return respond(200, { log });
-    }
 
     if (payload.action === 'release-history') {
       const cursor = payload.cursor === undefined || payload.cursor === null ? null : payload.cursor;

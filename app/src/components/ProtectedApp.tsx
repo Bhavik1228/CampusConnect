@@ -74,10 +74,6 @@ import { DraftRecoveryDemoPage } from '../pages/DraftRecoveryDemoPage';
 import { PastPaperPipelinePage } from '../pages/PastPaperPipelinePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { StudentBehaviourPage } from '../pages/StudentBehaviourPage';
-import { SystemOwnerUpdateLogPage } from '../pages/SystemOwnerUpdateLogPage';
-import { SystemOwnerUpdateManagementPage } from '../pages/SystemOwnerUpdateManagementPage';
-import { UpdateCentrePage } from '../pages/UpdateCentrePage';
-import { UpdateLogBanner } from '../components/UpdateLogBanner';
 import { StudentBehaviourFamilyPage } from '../pages/StudentBehaviourFamilyPage';
 import { CurriculumIntelligencePage } from '../pages/CurriculumIntelligencePage';
 import { StudentProfilePage } from '../pages/StudentProfilePage';
@@ -223,7 +219,6 @@ function SchoolAdminCommunicationRedirect({ tab, children }: { tab: string; chil
 export function ProtectedApp() {
   return (
     <PlatformBrandingProvider>
-      <UpdateLogBanner />
       <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginRoute />} />
@@ -250,8 +245,6 @@ export function ProtectedApp() {
             <Route path="accessibility" element={<SystemOwnerAccessibilityPage />} />
             <Route path="support" element={<SystemOwnerSupportPage />} />
             <Route path="administrators" element={<SystemOwnerAdministratorsPage />} />
-            <Route path="update-log" element={<SystemOwnerUpdateLogPage />} />
-            <Route path="update-management" element={<SystemOwnerUpdateManagementPage />} />
             <Route path="wrapped" element={<Wrapped2026Page />} />
           </Route>
         </Route>
@@ -261,7 +254,6 @@ export function ProtectedApp() {
           <Route element={<AppShell />}>
           <Route path="/support" element={<SupportPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/update-centre" element={<UpdateCentrePage />} />
           <Route path="/wrapped" element={<Wrapped2026Page />} />
           <Route path="/readiness-2027" element={<SchoolReadinessPage />} />
           <Route path="/my-profile" element={<StudentProfilePage />} />

@@ -245,23 +245,6 @@ export interface StudentCredentialSetup {
   generated_by: string | null;
 }
 
-export interface SystemUpdateLog {
-  id: string;
-  title: string;
-  message: string;
-  target_role: AppRole;
-  created_by: string;
-  created_at: string;
-  is_active: boolean;
-}
-
-export interface UserDismissedUpdateLog {
-  id: string;
-  user_id: string;
-  update_log_id: string;
-  dismissed_at: string;
-}
-
 export interface SchoolNotificationTemplate {
   id: string;
   school_id: string;
