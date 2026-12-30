@@ -247,6 +247,27 @@ function respond(status: number, body: Record<string, unknown>) {
   });
 }
 
+function errorDetail(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  if (isRecord(error)) {
+    const message = typeof error.message === 'string' ? error.message : '';
+    const details = typeof error.details === 'string' ? error.details : '';
+    const hint = typeof error.hint === 'string' ? error.hint : '';
+    const code = typeof error.code === 'string' ? error.code : '';
+    if (message) return message;
+    if (details) return details;
+    if (hint) return hint;
+    if (code) return `System owner database error (${code}).`;
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return 'The system owner request could not be completed.';
+    }
+  }
+  return 'The system owner request could not be completed.';
+}
+
 function isUuid(value: unknown): value is string {
   return typeof value === 'string'
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -531,11 +552,13 @@ Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 200, headers: corsHeaders });
   if (request.method !== 'POST') return respond(405, { error: 'Method not allowed.' });
 
+  let requestAction = 'unknown';
   try {
     const payload = await request.json() as OwnerRequest;
     if (!isRecord(payload) || typeof payload.action !== 'string') {
       return respond(400, { error: 'Provide a system owner action.' });
     }
+    requestAction = payload.action;
     const monitorRequest = payload.action === 'system-health-monitor';
     const accessToken = request.headers.get('Authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!accessToken && !monitorRequest) return respond(401, { error: 'Sign in to access the system owner panel.' });
@@ -599,6 +622,7 @@ Deno.serve(async (request: Request) => {
       if (!isOwner) return respond(403, { error: 'Only the system owner can view the platform Wrapped 2026.' });
       const { data: wrapped, error: wrappedError } = await serviceClient.rpc('get_campus_wrapped_2026', {
         target_school: null,
+        owner_authorized_override: true,
       });
       if (wrappedError) throw wrappedError;
       return respond(200, { wrapped });
@@ -1890,7 +1914,9 @@ Deno.serve(async (request: Request) => {
   } catch (error) {
     console.error('Campus Connect system owner request failed.', error);
     return respond(500, {
-      error: error instanceof Error ? error.message : 'The system owner request could not be completed.',
+      error: errorDetail(error),
+      action: requestAction,
+      errorCode: isRecord(error) && typeof error.code === 'string' ? error.code : null,
     });
   }
 });
