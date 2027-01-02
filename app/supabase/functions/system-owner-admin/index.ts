@@ -615,16 +615,6 @@ Deno.serve(async (request: Request) => {
       });
     }
 
-    if (payload.action === 'wrapped-2026') {
-      if (!isOwner) return respond(403, { error: 'Only the system owner can view the platform Wrapped 2026.' });
-      const { data: wrapped, error: wrappedError } = await serviceClient.rpc('get_campus_wrapped_2026', {
-        target_school: null,
-        owner_authorized_override: true,
-      });
-      if (wrappedError) throw wrappedError;
-      return respond(200, { wrapped });
-    }
-
     if (payload.action === 'complete-password-setup') {
       if (!administrator) return respond(200, { completed: true });
       const { error: setupError } = await serviceClient.from('system_owner_administrators')

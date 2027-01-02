@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Accessibility, Activity, AlertTriangle, Award, Building2, ChevronDown, Gauge, History, LifeBuoy,
+  Accessibility, Activity, AlertTriangle, Building2, ChevronDown, Gauge, History, LifeBuoy,
   LogOut, Menu, Search, Server, Settings, ShieldAlert, UserRoundPlus, X,
   type LucideIcon,
 } from 'lucide-react';
@@ -55,12 +55,6 @@ const groups: OwnerNavigationGroup[] = [
     ],
   },
   {
-    id: 'wrapped',
-    title: 'Annual Summary',
-    icon: Award,
-    items: [{ to: '/system-owner/wrapped', label: 'Wrapped 2026', icon: Award }],
-  },
-  {
     id: 'support',
     title: 'Support Centre',
     icon: LifeBuoy,
@@ -98,7 +92,6 @@ const titles: Record<string, string> = {
   '/system-owner/accessibility': 'Accessibility & browser tests',
   '/system-owner/support': 'Support requests',
   '/system-owner/administrators': 'Administrators & approvals',
-  '/system-owner/wrapped': 'Wrapped 2026',
 };
 
 export function SystemOwnerShell() {

@@ -40,15 +40,6 @@ const navigation: NavigationGroup[] = [
     { to: '/subjects', label: 'Subjects', icon: BookMarked },
     { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   ] },
-  { id: 'productivity', title: 'Productivity', icon: CalendarClock, items: [
-    { to: '/productivity', label: 'Productivity workspace', icon: CalendarClock },
-    { to: '/academic-planner?tab=academic', label: 'Academic planner', icon: CalendarDays, roles: ['school_admin','academic_coordinator'] },
-    { to: '/school-goals?tab=goals', label: 'School goals', icon: Award, roles: ['school_admin','academic_coordinator'] },
-    { to: '/personal-goals?tab=personal', label: 'Personal goals', icon: Award, roles: ['school_admin','academic_coordinator','teacher','hr_staff_administrator'] },
-    { to: '/deadline-tracker?tab=deadlines', label: 'Deadline tracker', icon: CalendarClock },
-    { to: '/staff-task-board?tab=tasks', label: 'Staff task board', icon: ClipboardList },
-    { to: '/budget-planner?tab=budget', label: 'Budget planner', icon: CircleDollarSign, roles: ['school_admin','finance_manager','accountant','bursar','cashier'] },
-  ] },
   { id: 'people', title: 'People', icon: UsersRound, items: [
     { to: '/students', label: 'Students', icon: GraduationCap },
     { to: '/parent-access', label: 'Parent access', icon: UserRoundPlus, roles: ['school_admin'] },
@@ -97,16 +88,12 @@ const navigation: NavigationGroup[] = [
     { to: '/reports', label: 'Reports', icon: FileText, roles: ['school_admin', 'academic_coordinator', 'auditor'], module: 'module_reports' },
     { to: '/permissions', label: 'Roles & permissions', icon: ShieldCheck, roles: ['school_admin'] },
     { to: '/audit-log', label: 'Audit log', icon: ShieldCheck, roles: ['school_admin', 'auditor', 'compliance_audit_officer'] },
-    { to: '/new-year-achievements', label: 'Achievements & memories', icon: Award, roles: ['school_admin','teacher','student','parent'] },
-    { to: '/wrapped', label: 'Wrapped 2026', icon: Award, roles: ['school_admin'] },
-    { to: '/readiness-2027', label: '2027 Readiness Centre', icon: ClipboardCheck, roles: ['school_admin'] },
   ] },
 ];
 
 const teacherNavigationPaths = new Set([
   '/timetable', '/classes', '/subjects', '/attendance', '/grades-results', '/calendar', '/library',
-  '/learning', '/assignments', '/courses-lessons', '/learning-materials', '/curriculum-intelligence', '/messaging', '/behaviour', '/wrapped',
-  '/personal-goals', '/deadline-tracker', '/staff-task-board', '/new-year-achievements',
+  '/learning', '/assignments', '/courses-lessons', '/learning-materials', '/curriculum-intelligence', '/messaging', '/behaviour',
 ]);
 const teacherNavigationLabels: Record<string, string> = {
   '/timetable': 'My timetable',
@@ -134,8 +121,6 @@ const studentNavigation: NavigationGroup[] = [
   ] },
   { id: 'my-school', title: 'My school', icon: UsersRound, items: [
     { to: '/my-profile', label: 'My profile', icon: UsersRound },
-    { to: '/wrapped', label: 'Wrapped 2026', icon: Award },
-    { to: '/new-year-achievements', label: 'Achievements & memories', icon: Award },
   ] },
   { id: 'student-services', title: 'Services', icon: LifeBuoy, items: [
     { to: '/behaviour/my', label: 'Behaviour & achievements', icon: Award },
@@ -161,19 +146,9 @@ const pageNames: Record<string, string> = {
   '/permissions': 'Roles & permissions',
   '/setup-health': 'Setup & Data Health',
   '/academic-planning': 'Academic planning',
-  '/productivity': 'Productivity workspace',
-  '/academic-planner': 'Academic planner',
-  '/school-goals': 'School goals',
-  '/personal-goals': 'Personal goals',
-  '/deadline-tracker': 'Deadline tracker',
-  '/staff-task-board': 'Staff task board',
-  '/budget-planner': 'Budget planner',
   '/messaging': 'Messages', '/audit-log': 'Audit log', '/behaviour': 'Behaviour management',
   '/behaviour/my': 'My behaviour',
   '/my-profile': 'My profile',
-  '/wrapped': 'Wrapped 2026',
-  '/new-year-achievements': 'Achievements & memories',
-  '/readiness-2027': '2027 Readiness Centre',
   '/student-credentials': 'Student portal accounts',
   '/support': 'Support Bot',
   '/draft-recovery-demo': 'Draft recovery demo',
@@ -210,7 +185,7 @@ export function AppShell() {
       '/dashboard', '/timetable', '/attendance', '/calendar', '/announcements',
       '/courses-lessons', '/learning-materials', '/assignments', '/grades-results',
       '/my-profile', '/behaviour/my', '/library', '/messaging',
-      '/change-temporary-password', '/account-security', '/wrapped',
+      '/change-temporary-password', '/account-security',
     ],
     auditor: ['/dashboard', '/school-data', '/finance', '/audit-log', '/account-security'],
     librarian: ['/dashboard', '/library', '/behaviour', '/account-security'],

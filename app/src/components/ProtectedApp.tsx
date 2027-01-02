@@ -57,7 +57,6 @@ import { AccountSecurityPage } from '../pages/AccountSecurityPage';
 import { MfaGate } from './MfaGate';
 import { PermissionsManagementPage } from '../pages/PermissionsManagementPage';
 import { AcademicPlanningPage } from '../pages/AcademicPlanningPage';
-import { ProductivityPage } from '../pages/ProductivityPage';
 import { SetupHealthPage } from '../pages/SetupHealthPage';
 import { DocumentVerificationPage } from '../pages/DocumentVerificationPage';
 import { SupportPage } from '../pages/SupportPage';
@@ -83,9 +82,6 @@ import { TemporaryPasswordChangePage } from '../pages/TemporaryPasswordChangePag
 import { SystemOwnerAdministratorsPage } from '../pages/SystemOwnerAdministratorsPage';
 import { AdministratorPasswordPage } from '../pages/AdministratorPasswordPage';
 import { SystemOwnerSearchPage } from '../pages/SystemOwnerSearchPage';
-import { Wrapped2026Page } from '../pages/Wrapped2026Page';
-import { SchoolReadinessPage } from '../pages/SchoolReadinessPage';
-import { NewYearAchievementsPage } from '../pages/NewYearAchievementsPage';
 
 function RouteGate({ authOnly = true, requireMembership = true }: { authOnly?: boolean; requireMembership?: boolean }) {
   const { user, loading, memberships } = useAuth();
@@ -245,7 +241,6 @@ export function ProtectedApp() {
             <Route path="accessibility" element={<SystemOwnerAccessibilityPage />} />
             <Route path="support" element={<SystemOwnerSupportPage />} />
             <Route path="administrators" element={<SystemOwnerAdministratorsPage />} />
-            <Route path="wrapped" element={<Wrapped2026Page />} />
           </Route>
         </Route>
         <Route element={<SchoolWorkspaceGate />}>
@@ -254,8 +249,6 @@ export function ProtectedApp() {
           <Route element={<AppShell />}>
           <Route path="/support" element={<SupportPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/wrapped" element={<Wrapped2026Page />} />
-          <Route path="/readiness-2027" element={<SchoolReadinessPage />} />
           <Route path="/my-profile" element={<StudentProfilePage />} />
           <Route path="/change-temporary-password" element={<TemporaryPasswordChangePage />} />
           <Route path="/behaviour/my" element={<StudentBehaviourFamilyPage />} />
@@ -273,13 +266,6 @@ export function ProtectedApp() {
           <Route path="/permissions" element={<PermissionsManagementPage />} />
           <Route path="/setup-health" element={<SetupHealthPage />} />
           <Route path="/academic-planning" element={<AcademicPlanningPage />} />
-          <Route path="/productivity" element={<ProductivityPage />} />
-          <Route path="/academic-planner" element={<ProductivityPage />} />
-          <Route path="/school-goals" element={<ProductivityPage />} />
-          <Route path="/personal-goals" element={<ProductivityPage />} />
-          <Route path="/deadline-tracker" element={<ProductivityPage />} />
-          <Route path="/staff-task-board" element={<ProductivityPage />} />
-          <Route path="/budget-planner" element={<ProductivityPage />} />
           <Route path="/student-credentials" element={<StudentCredentialSetupPage />} />
           <Route path="/staff-credentials" element={<StaffCredentialsPage />} />
           <Route path="/communications" element={<CommunicationsPage />} />
@@ -316,7 +302,6 @@ export function ProtectedApp() {
           <Route path="/prerequisite-demo" element={<PrerequisiteDemoPage />} />
           <Route path="/draft-recovery-demo" element={<DraftRecoveryDemoPage />} />
           <Route path="/settings" element={<SchoolSettingsPage />} />
-          <Route path="/new-year-achievements" element={<NewYearAchievementsPage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/accounting-staff" element={<Navigate to="/staff" replace />} />
           <Route path="/family-communications" element={<SchoolAdminCommunicationRedirect tab="family"><FamilyCommunicationsPage /></SchoolAdminCommunicationRedirect>} />
