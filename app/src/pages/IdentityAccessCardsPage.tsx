@@ -25,6 +25,17 @@ type CardRow = IdentityCardPdfRow & {
 type StudentOption = { id: string; first_name: string; last_name: string; student_number: string; class_id: string | null };
 type StaffOption = { id: string; first_name: string; last_name: string; employee_number: string; employment_status: string; job_title: string };
 type ClassOption = { id: string; name: string };
+type SchoolBrand = {
+  name: string;
+  motto: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  website: string | null;
+  address: string | null;
+  logo_path: string | null;
+  primary_color: string | null;
+  secondary_color: string | null;
+};
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -48,6 +59,7 @@ export function IdentityAccessCardsPage() {
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [schoolBrand, setSchoolBrand] = useState<SchoolBrand | null>(null);
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
   const [workingId, setWorkingId] = useState('');
@@ -73,20 +85,23 @@ export function IdentityAccessCardsPage() {
     setError('');
     try {
       const client = requireSupabase();
-      const [cardResult, studentResult, staffResult, classResult] = await Promise.all([
+      const [cardResult, studentResult, staffResult, classResult, schoolResult] = await Promise.all([
         client.from('school_identity_cards').select('*').eq('school_id', schoolId).order('created_at', { ascending: false }),
         client.from('students').select('id,first_name,last_name,student_number,class_id').eq('school_id', schoolId).eq('status', 'active').order('last_name').order('first_name'),
         client.from('staff_profiles').select('id,first_name,last_name,employee_number,employment_status,job_title').eq('school_id', schoolId).neq('employment_status', 'terminated').order('last_name').order('first_name'),
         client.from('school_classes').select('id,name').eq('school_id', schoolId).order('name'),
+        client.from('schools').select('name,motto,contact_email,contact_phone,website,address,logo_path,primary_color,secondary_color').eq('id', schoolId).single(),
       ]);
       if (cardResult.error) throw cardResult.error;
       if (studentResult.error) throw studentResult.error;
       if (staffResult.error) throw staffResult.error;
       if (classResult.error) throw classResult.error;
+      if (schoolResult.error) throw schoolResult.error;
       setCards((cardResult.data ?? []) as CardRow[]);
       setStudents((studentResult.data ?? []) as StudentOption[]);
       setStaff((staffResult.data ?? []) as StaffOption[]);
       setClasses((classResult.data ?? []) as ClassOption[]);
+      setSchoolBrand(schoolResult.data as SchoolBrand);
     } catch (loadError) {
       setError(errorMessage(loadError, 'ID and access cards could not be loaded.'));
     } finally {
@@ -123,6 +138,11 @@ export function IdentityAccessCardsPage() {
   useEffect(() => {
     if (tab !== 'scan' || !cameraActive || !videoRef.current) return;
     let active = true;
+    const originalConsoleError = console.error;
+    console.error = (...args: unknown[]) => {
+      if (String(args[0]).includes('MultiFormatReader')) return;
+      originalConsoleError(...args);
+    };
     const reader = new BrowserMultiFormatReader();
     void reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
       if (!active || !result) return;
@@ -137,6 +157,7 @@ export function IdentityAccessCardsPage() {
     });
     return () => {
       active = false;
+      console.error = originalConsoleError;
       controlsRef.current?.stop();
       controlsRef.current = null;
     };
@@ -171,8 +192,15 @@ export function IdentityAccessCardsPage() {
       if (issueError) throw issueError;
       if (!data || typeof data !== 'object') throw new Error('The card service returned an invalid response.');
       const { doc, filename } = await createIdentityCardPdf(data as IdentityCardPdfRow, {
-        name: activeMembership?.school.name ?? 'School',
-        primaryColor: activeMembership?.school.primary_color ?? null,
+        name: schoolBrand?.name ?? activeMembership?.school.name ?? 'School',
+        motto: schoolBrand?.motto ?? null,
+        contactEmail: schoolBrand?.contact_email ?? null,
+        contactPhone: schoolBrand?.contact_phone ?? null,
+        website: schoolBrand?.website ?? null,
+        address: schoolBrand?.address ?? null,
+        primaryColor: schoolBrand?.primary_color ?? null,
+        secondaryColor: schoolBrand?.secondary_color ?? null,
+        logoUrl: schoolBrand?.logo_path ?? null,
       });
       doc.save(filename);
       setNotice(`${(data as IdentityCardPdfRow).holder_name}’s card was issued and downloaded.`);
@@ -194,8 +222,15 @@ export function IdentityAccessCardsPage() {
     setError('');
     try {
       const { doc, filename } = await createIdentityCardPdf(card, {
-        name: activeMembership?.school.name ?? 'School',
-        primaryColor: activeMembership?.school.primary_color ?? null,
+        name: schoolBrand?.name ?? activeMembership?.school.name ?? 'School',
+        motto: schoolBrand?.motto ?? null,
+        contactEmail: schoolBrand?.contact_email ?? null,
+        contactPhone: schoolBrand?.contact_phone ?? null,
+        website: schoolBrand?.website ?? null,
+        address: schoolBrand?.address ?? null,
+        primaryColor: schoolBrand?.primary_color ?? null,
+        secondaryColor: schoolBrand?.secondary_color ?? null,
+        logoUrl: schoolBrand?.logo_path ?? null,
       });
       doc.save(filename);
     } catch (downloadError) {
@@ -266,8 +301,15 @@ export function IdentityAccessCardsPage() {
           .eq('school_id', schoolId).eq('id', card.id);
         if (updateError) throw updateError;
         const { doc, filename } = await createIdentityCardPdf(newCard, {
-          name: activeMembership?.school.name ?? 'School',
-          primaryColor: activeMembership?.school.primary_color ?? null,
+          name: schoolBrand?.name ?? activeMembership?.school.name ?? 'School',
+          motto: schoolBrand?.motto ?? null,
+          contactEmail: schoolBrand?.contact_email ?? null,
+          contactPhone: schoolBrand?.contact_phone ?? null,
+          website: schoolBrand?.website ?? null,
+          address: schoolBrand?.address ?? null,
+          primaryColor: schoolBrand?.primary_color ?? null,
+          secondaryColor: schoolBrand?.secondary_color ?? null,
+          logoUrl: schoolBrand?.logo_path ?? null,
         });
         doc.save(filename);
         await load();
@@ -349,21 +391,36 @@ export function IdentityAccessCardsPage() {
       </div>
       <aside className="identity-card-preview-panel">
         <div className="identity-card-preview-heading"><div><span className="eyebrow">Live preview</span><h2>{cardType === 'temporary_access' ? 'Access pass' : cardType === 'staff' ? 'Staff ID card' : 'Student ID card'}</h2></div><IdCard size={20} /></div>
-        <div className={`identity-card-preview identity-card-preview-${cardType}`}>
-          <div className="identity-card-preview-top">
-            <span>{activeMembership?.school.name ?? 'Campus Connect'}</span>
-            <small>{previewRole}</small>
+        <div className="identity-card-preview-set">
+          <div className={`identity-card-preview-mini identity-card-preview-mini-front identity-card-preview-${cardType}`}>
+            <div className="identity-card-preview-top">
+              <span>{schoolBrand?.name ?? activeMembership?.school.name ?? 'Campus Connect'}</span>
+              <small>{previewRole}</small>
+            </div>
+            <div className="identity-card-preview-mini-motto">{schoolBrand?.motto || 'LEARN · GROW · LEAD'}</div>
+            <div className="identity-card-preview-body">
+              <div className="identity-card-avatar">{previewName.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</div>
+              <div className="identity-card-copy"><strong>{previewName}</strong><span>{previewIdentifier}</span><small>{previewSecondary}</small></div>
+              {previewQr ? <img className="identity-card-preview-qr" src={previewQr} alt="Card QR preview" /> : <div className="identity-card-preview-qr identity-card-preview-qr-empty"><QrCode size={24} /></div>}
+            </div>
+            <div className="identity-card-preview-bottom">
+              <div><span>VALIDITY</span><strong>{previewExpiry}</strong></div>
+              <canvas ref={barcodeRef} aria-label="Barcode preview" />
+            </div>
+            <div className="identity-card-preview-footer"><span>PREVIEW-0001</span><small>SCAN FOR VERIFIED CARD INFORMATION</small></div>
           </div>
-          <div className="identity-card-preview-body">
-            <div className="identity-card-avatar">{previewName.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</div>
-            <div className="identity-card-copy"><strong>{previewName}</strong><span>{previewIdentifier}</span><small>{previewSecondary}</small></div>
-            {previewQr ? <img className="identity-card-preview-qr" src={previewQr} alt="Card QR preview" /> : <div className="identity-card-preview-qr identity-card-preview-qr-empty"><QrCode size={24} /></div>}
+          <div className={`identity-card-preview-mini identity-card-preview-mini-back identity-card-preview-${cardType}`}>
+            <div className="identity-card-preview-back-title">TERMS &amp; CONDITIONS</div>
+            <p>This card remains the property of the school. Return it when it expires, is replaced, or is no longer required.</p>
+            <p>Use is subject to school access and safeguarding rules. Report loss or misuse immediately.</p>
+            <div className="identity-card-preview-back-contact">
+              <strong>School contact</strong>
+              <span>{schoolBrand?.contact_phone || 'Phone not provided'}</span>
+              <span>{schoolBrand?.contact_email || 'Email not provided'}</span>
+              <span>{schoolBrand?.website || 'Website not provided'}</span>
+            </div>
+            <div className="identity-card-preview-back-sign"><strong>School Administration</strong><small>{schoolBrand?.motto || 'LEARN · GROW · LEAD'}</small></div>
           </div>
-          <div className="identity-card-preview-bottom">
-            <div><span>VALIDITY</span><strong>{previewExpiry}</strong></div>
-            <canvas ref={barcodeRef} aria-label="Barcode preview" />
-          </div>
-          <div className="identity-card-preview-footer"><span>PREVIEW-0001</span><small>SCAN FOR VERIFIED CARD INFORMATION</small></div>
         </div>
         <p className="identity-card-preview-note">This preview shows the print layout. The issued PDF receives the final unique card number, QR token, and barcode.</p>
       </aside>
