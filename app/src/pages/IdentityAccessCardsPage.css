@@ -1,0 +1,28 @@
+.identity-cards-page { gap: 18px; }
+.identity-cards-tabs { padding: 10px; }
+.identity-card-form form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.identity-card-form form > .button { align-self: end; justify-self: start; }
+.identity-cards-search { width: min(100%,460px); margin-bottom: 14px; }
+.identity-card-number { font-family: var(--font-mono); font-size: .82rem; overflow-wrap:anywhere; }
+.identity-card-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.card-status { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:999px; font-size:.78rem; font-weight:700; text-transform:capitalize; }
+.card-status-active { background:#e7f8ef; color:#257a50; }
+.card-status-revoked,.card-status-lost,.card-status-replaced,.card-status-expired { background:#f1f2f5; color:#62697d; }
+.card-lookup-panel { display:grid; gap:12px; }
+.card-lookup-form { display:flex; gap:8px; align-items:center; }
+.card-lookup-form .table-search { flex:1; margin:0; }
+.card-lookup-result { display:grid; gap:14px; padding:18px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+.card-lookup-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.card-lookup-heading h2 { margin:4px 0 0; }
+.card-lookup-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0; }
+.card-lookup-facts div { padding:10px; border-radius:8px; background:#f8f9fc; }
+.card-lookup-facts dt { color:#777d91; font-size:.78rem; }
+.card-lookup-facts dd { margin:4px 0 0; color:#343a54; font-weight:700; overflow-wrap:anywhere; }
+.identity-camera { display:grid; gap:10px; justify-items:start; }
+.identity-camera video { width:min(100%,640px); min-height:260px; border-radius:12px; background:#111827; object-fit:cover; }
+.card-scan-page { max-width:900px; margin:0 auto; }
+@media(max-width:700px){
+ .identity-card-form form,.card-lookup-facts{grid-template-columns:1fr}
+ .card-lookup-form{align-items:stretch;flex-direction:column}
+ .card-lookup-heading{flex-direction:column}
+}

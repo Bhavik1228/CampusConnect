@@ -13,7 +13,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.58.0",
+    "@zxing/browser": "^0.2.1",
     "firebase-admin": "^14.5.0",
+    "jsbarcode": "^3.12.3",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.468.0",
     "qrcode": "^1.5.4",
@@ -22,6 +24,7 @@
     "react-router-dom": "^7.8.2"
   },
   "devDependencies": {
+    "@types/jsbarcode": "^3.11.4",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",

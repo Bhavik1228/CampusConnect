@@ -22,6 +22,8 @@ import { GradesResultsPage } from '../pages/GradesResultsPage';
 import { PublicSchoolWebsitePage } from '../pages/PublicSchoolWebsitePage';
 import { StaffManagementPage } from '../pages/StaffManagementPage';
 import { StaffCredentialsPage } from '../pages/StaffCredentialsPage';
+import { IdentityAccessCardsPage } from '../pages/IdentityAccessCardsPage';
+import { CardScanPage } from '../pages/CardScanPage';
 import { MessagingPage } from '../pages/MessagingPage';
 import { FamilyCommunicationsPage } from '../pages/FamilyCommunicationsPage';
 import { SchoolDataDashboardPage } from '../pages/SchoolDataDashboardPage';
@@ -268,6 +270,8 @@ export function ProtectedApp() {
           <Route path="/academic-planning" element={<AcademicPlanningPage />} />
           <Route path="/student-credentials" element={<StudentCredentialSetupPage />} />
           <Route path="/staff-credentials" element={<StaffCredentialsPage />} />
+          <Route path="/identity-access-cards" element={<IdentityAccessCardsPage />} />
+          <Route path="/card/scan" element={<CardScanPage />} />
           <Route path="/communications" element={<CommunicationsPage />} />
           <Route path="/behaviour/report/:recordId" element={<StudentBehaviourPage />} />
           <Route path="/students" element={<StudentsPage />} />

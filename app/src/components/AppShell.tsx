@@ -43,6 +43,7 @@ const navigation: NavigationGroup[] = [
   { id: 'people', title: 'People', icon: UsersRound, items: [
     { to: '/students', label: 'Students', icon: GraduationCap },
     { to: '/parent-access', label: 'Parent access', icon: UserRoundPlus, roles: ['school_admin'] },
+    { to: '/identity-access-cards', label: 'ID & access cards', icon: FileBadge2, roles: ['school_admin'] },
     { to: '/admissions', label: 'Admissions & enrolment', icon: UserRoundPlus, roles: ['school_admin', 'admissions_officer'], module: 'module_admissions' },
     { to: '/admissions/scheduling', label: 'Interview scheduling', icon: CalendarClock, roles: ['school_admin', 'admissions_officer'], module: 'module_admissions' },
     { to: '/staff', label: 'Staff & teachers', icon: BriefcaseBusiness, roles: ['school_admin', 'academic_coordinator', 'teacher', 'hr_staff_administrator'] },
@@ -131,6 +132,8 @@ const studentNavigation: NavigationGroup[] = [
 
 const pageNames: Record<string, string> = {
   '/dashboard': 'Overview', '/students': 'Students', '/admissions': 'Admissions & enrolment', '/teachers': 'Teachers', '/staff': 'Staff & teachers', '/staff-credentials': 'Staff login credentials',
+  '/identity-access-cards': 'ID & access cards',
+  '/card/scan': 'Card scan',
   '/communications': 'Communications',
   '/guardian-contact-verification': 'Guardian contact verification',
   '/parent-access': 'Parent access',
@@ -260,6 +263,7 @@ export function AppShell() {
     '/admissions': 'admissions',
     '/staff': 'staff',
     '/staff-credentials': 'staff',
+    '/identity-access-cards': 'students',
     '/teachers': 'staff',
     '/website-management': 'website',
     '/admin-workflows': 'administrative_workflows',
@@ -309,6 +313,7 @@ export function AppShell() {
     '/teachers': 'staff',
     '/staff': 'staff',
     '/staff-credentials': 'staff',
+    '/identity-access-cards': 'students',
     '/classes': 'academics',
     '/subjects': 'academics',
     '/calendar': 'calendar',
